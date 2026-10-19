@@ -161,6 +161,14 @@ Otoha installs independently; a Verdant installation is not required.
 
 ### Home and responsive layout
 
+- **Resizable Queue/Lyrics panel**: drag the divider on its left edge; double-click it to reset.
+  Large windows default to 340px, with a separate saved width for compact windows (240px by default).
+  Window resizing clamps the panel to available space without overwriting the saved width.
+- **Expanded lyrics**: click the expand icon beside the Queue/Lyrics tabs to show lyrics in the main
+  panel and Queue on the right. Close or Escape returns to the previous page and scroll position.
+  Back/Forward navigates normally; returning to Lyrics shows the current track, including a retained
+  ready-to-play track while stopped. Home, Search, and playlists navigate away normally.
+
 - **Artist Grid/List toggle** beside **Artists in your library**. The heading and controls scroll
   with the section, then stick to the top. The view choice is saved in panel properties.
 - **Your Playlists always stays a horizontal card shelf**, regardless of the artist display mode.

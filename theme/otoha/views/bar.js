@@ -14,11 +14,26 @@ function drawTrackBar(gr,x,y,w,th,trackCol,pos){
   if(pos>0) gr.FillSolidRect(x,y,Math.max(1,Math.round(w*pos)),th,COL.text);
   return {x0:x,y0:y-10,x1:x+w,y1:y+10+th,x:x,w:w};
 }
-function drawBar(gr){
+function drawTransport(gr,cxC,pcy,pb){
+  var playing=fb.IsPlaying&&!fb.IsPaused,pbx=cxC-pb/2,pby=pcy-pb/2;
+  ctrlBtn(gr,'stop',cxC-108,pcy,false,'stop',22,22);
+  ctrlBtn(gr,'prev',cxC-58,pcy,false,'prev',22,26);
+  gr.FillEllipse(pbx,pby,pb,pb,COL.text);
+  drawIcon(gr,playing?'pause':'play',COL.black,pbx,pby,pb,pb,Math.round(pb*0.5));
+  HB_CTRL.push({x0:pbx,y0:pby,x1:pbx+pb,y1:pby+pb,act:'play'});
+  ctrlBtn(gr,'next',cxC+58,pcy,false,'next',22,26);
+  ctrlBtn(gr,'shuffle',cxC+108,pcy,pbShuffle,'shuffle',18,22);
+  ctrlBtn(gr,pbRepeat===2?'repeat1':'repeat',cxC+146,pcy,pbRepeat>0,'repeat',18,22);
+}
+function drawBar(gr,fullscreen){
   HB_CTRL=[];
-  var by=R.barY;
+  var by=fullscreen?H-M.barH:R.barY;
   clearPanelGutter(gr,{x:0,y:by,w:W,h:M.barH});
-  var playing=fb.IsPlaying&&!fb.IsPaused;
+  if(fullscreen){
+    fsIcon(gr,'equalizer',fsView==='viz'?COL.accent:COL.text2,24,by+32,26,'viz');
+    fsIcon(gr,'microphone',fsView==='lyrics'?COL.accent:COL.text2,66,by+32,26,'lyrics');
+  }
+  if(!fullscreen){
   // left: cover + title/artist
   var cs=64, cx=16, cy=by+(M.barH-cs)/2;
   if(NP)drawCover(gr,cx,cy,cs,5,NP,'np');
@@ -30,17 +45,11 @@ function drawBar(gr){
     tL(gr,NP?npTitleStr:queued?'Ready to play':'Nothing playing',FONT.npTitle,NP?COL.text:COL.text2,tx,by+26,titleWidth,20);
     tL(gr,NP?npArtistStr:queued?'Tracks waiting in Up next':'Choose a track to begin',FONT.npArtist,COL.text2,tx,by+50,titleWidth,18);
   }
+  }
   // center: transport row + seekbar
   var cxC=Math.round(W/2);
-  var pcy=by+34, pb=hv(cxC-27,by+7,cxC+27,by+61)?52:48, pbx=cxC-pb/2, pby=pcy-pb/2;
-  ctrlBtn(gr,'stop',cxC-108,pcy,false,'stop',22,22);
-  ctrlBtn(gr,'prev',cxC-58,pcy,false,'prev',22,26);
-  gr.FillEllipse(pbx,pby,pb,pb,COL.text);
-  drawIcon(gr,playing?'pause':'play',COL.black,pbx,pby,pb,pb,Math.round(pb*0.5));
-  HB_CTRL.push({x0:pbx,y0:pby,x1:pbx+pb,y1:pby+pb,act:'play'});
-  ctrlBtn(gr,'next',cxC+58,pcy,false,'next',22,26);
-  ctrlBtn(gr,'shuffle',cxC+108,pcy,pbShuffle,'shuffle',18,22);
-  ctrlBtn(gr,pbRepeat===2?'repeat1':'repeat',cxC+146,pcy,pbRepeat>0,'repeat',18,22);
+  var pcy=by+34, pb=hv(cxC-27,by+7,cxC+27,by+61)?52:48;
+  drawTransport(gr,cxC,pcy,pb);
   var sbW=Math.min(Math.round(W*0.36),560), sbX=cxC-sbW/2, sbY=by+74;
   var len=fb.PlaybackLength, pos=(drag==='seek')?dragFrac:(len>0?fb.PlaybackTime/len:0);
   HB_SEEK=drawTrackBar(gr,sbX,sbY,sbW,5,COL.seekbg,pos);
@@ -48,7 +57,7 @@ function drawBar(gr){
   tL(gr,fmtTime(len),FONT.time,COL.text2,sbX+sbW+10,sbY-7,46,17);
   // right: volume + fullscreen
   var gearC=by+M.barH/2, fsx=W-46;
-  drawIcon(gr,'expand',hv(fsx-8,gearC-16,fsx+30,gearC+16)?COL.text:COL.text2,fsx,gearC-13,26,26,22);
+  drawIcon(gr,fullscreen?'compress':'expand',hv(fsx-8,gearC-16,fsx+30,gearC+16)?COL.text:COL.text2,fsx,gearC-13,26,26,22);
   HB_CTRL.push({x0:fsx-8,y0:gearC-16,x1:fsx+30,y1:gearC+16,act:'fullscreen'});
   var volW=104, volX=fsx-24-volW, volY=gearC-2;
   // One icon to the left of volume (EOLE-style Output / DSP submenu).

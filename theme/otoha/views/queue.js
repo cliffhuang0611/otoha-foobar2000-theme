@@ -274,19 +274,21 @@ function drawQueue(gr){
 }
 function drawQueueContents(gr){
   HB_QUEUE_NP=null;
-  HB_LY_ACTION=[];
+  if(view!=='lyrics')HB_LY_ACTION=[];
   HB_TABS=[]; HB_Q=[];
   SBQ=null;HB_QUEUE_CLEAR=null;QUEUE_VIEW=null;
   var r=R.queue; panelBg(gr,r,COL.base);
-  var headerExtra=W<1180&&compactQueueOpen&&r.w<220?36:0;
+  var headerExtra=0;
   var x=r.x+18;
-  var qOn=rightTab==='queue';
+  var qOn=view==='lyrics'||rightTab==='queue';
   tL(gr,'Queue',FONT.tab,qOn?COL.text:COL.text2,x,r.y+16,80,26);
-  tL(gr,'Lyrics',FONT.tab,qOn?COL.text2:COL.text,x+82,r.y+16,80,26);
-  gr.FillSolidRect(qOn?x:x+82,r.y+46,qOn?54:50,3,COL.accent);
-  HB_TABS.push({x0:x-6,y0:r.y+8,x1:x+72,y1:r.y+48,tab:'queue'});
-  HB_TABS.push({x0:x+76,y0:r.y+8,x1:x+152,y1:r.y+48,tab:'lyrics'});
+  tL(gr,'Lyrics',FONT.tab,view==='lyrics'?COL.text3:qOn?COL.text2:COL.text,x+66,r.y+16,50,26);
+  if(view==='lyrics')drawIcon(gr,'lyricsInMain',COL.text3,x+66+Math.ceil(gr.CalcTextWidth('Lyrics',FONT.tab))+2,r.y+24,10,10,10);
+  gr.FillSolidRect(qOn?x:x+66,r.y+46,qOn?54:50,3,COL.accent);
+  HB_TABS.push({x0:x-6,y0:r.y+8,x1:x+58,y1:r.y+48,tab:'queue'});
+  HB_TABS.push({x0:x+60,y0:r.y+8,x1:x+126,y1:r.y+48,tab:'lyrics',disabled:view==='lyrics'});
 
+  drawExpandLyricsButton(gr,r);
   if(!qOn){
     loadLyrics();
     if(noLyrics()){

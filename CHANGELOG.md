@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Add resizable Queue/Lyrics panels with separate saved widths for compact and large windows.
+- Add a main lyrics view with a microphone toggle, navigation history, and restoration of the previous page and scroll position.
+- Keep Queue visible alongside main lyrics and indicate when sidebar lyrics are open in the main view.
+- Reuse the complete playback bar in fullscreen, including Stop, output settings, and consistent control sizes.
+
 ## 1.2.0
 
 - Add drag-and-drop reordering of sidebar playlists, with an insertion marker, drag preview, and edge scrolling.

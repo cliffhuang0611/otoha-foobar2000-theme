@@ -48,7 +48,7 @@ function repaintQueue(){
   markDirty();dirtyQueue=true;repaintPanel(R.queue);
 }
 // the visualizer's own band, 30 times a second -- see the fullscreen branch of on_paint
-function repaintViz(){ markDirty(); dirtyViz=true; window.RepaintRect(0,VIZ_TOP,W,Math.max(0,(H-172)-VIZ_TOP)); }
+function repaintViz(){ markDirty(); dirtyViz=true; window.RepaintRect(0,VIZ_TOP,W,Math.max(0,(H-M.barH-22)-VIZ_TOP)); }
 function repaintTitle(){ markDirty(); dirtyTitle=true; window.RepaintRect(0,0,W,TBH); }
 /* A hover only changes one panel's appearance, so repaint that panel rather than the whole
    window. Hitbox ownership is cleanly panel-aligned (HB_PL/HB_HOME/SBN -> nav, HB_CARD/HB_TR/
@@ -224,11 +224,11 @@ function drawQueueToggle(gr){
   HB_QUEUE_TOGGLE=null;
   if(W>=1180 || fsMode) return;
   // Expand sits beside the scrollbar gutter; collapse belongs to the queue.
-  var w=32,h=30;
+  var w=28,h=28;
   var x=compactQueueOpen?R.queue.x+R.queue.w-w-8:R.main.x+R.main.w-w-24;
-  var y=compactQueueOpen?R.queue.y+(R.queue.w<220?52:14):R.main.y+10;
+  var y=compactQueueOpen?R.queue.y+14:R.main.y+10;
   HB_QUEUE_TOGGLE={x0:x,y0:y,x1:x+w,y1:y+h};
-  gr.FillRoundRect(x,y,w,h,15,15,hv(x,y,x+w,y+h)?COL.hover:COL.elev);
+  gr.FillRoundRect(x,y,w,h,8,8,hv(x,y,x+w,y+h)?COL.hover:COL.elev);
   drawIcon(gr,compactQueueOpen?'panelClose':'panelOpen',COL.text,x,y,w,h,19);
 }
 
@@ -261,8 +261,10 @@ function clearPlaylistNameTooltip(){
 function updatePlaylistNameTooltip(x,y){
   if(drag||ctxMenu||renameEdit||confirmDel||(view==='home'&&hit(HB_HOME_VIEW,x,y))){clearPlaylistNameTooltip();return;}
   var row=hit(HB_PL,x,y),card=hit(HB_CARD,x,y),text='';
+  var tab=!fsMode&&queueVisible()?hit(HB_TABS,x,y):null;
   var nav=hit(HB_NAV,x,y);
   if(nav)text=nav.act==='home'?'Home (Ctrl+Home)':nav.act==='search'?'Search (Ctrl+F)':nav.act==='back'?'Back (Alt+Left)':'Forward (Alt+Right)';
+  else if(tab&&tab.disabled)text='Lyrics are open in the main view';
   else if(row&&row.truncated)text=plName(row.i);
   else if(card&&card.kind==='pl'&&card.truncated)text=plName(card.id);
   if(text===playlistNameTooltipText)return;
@@ -279,8 +281,9 @@ function layout(){
   // Responsive canvas: prioritise the playlist over the auxiliary queue.
   // Avoid allocating 240px to an invisible panel in compact FancyZones.
   R.navX=g;
-  R.queueW=W>=1180?M.queueW+40:(compactQueueOpen?M.queueW:0);
-  var minNav=W<600?64:148,minMain=W<600?180:300;
+  HB_EXPAND_LYRICS=null;
+  R.queueW=W>=1180||compactQueueOpen?requestedQueueWidth():0;
+  var minNav=W<600?64:148,minMain=W<900?180:300;
   R.queueW=Math.min(R.queueW,Math.max(0,W-minNav-minMain-4*g));
   R.navW=Math.max(minNav,Math.min(sidebarWidth,380,W-R.queueW-minMain-4*g));
   R.queueX=W-g-R.queueW;
@@ -339,11 +342,11 @@ function on_paint(gr){
        the whole transport underneath them 30 times a second was most of the frame's cost, so a
        frame flagged ONLY by the viz repaints just that band. Any other flag (or a paint we did not
        ask for) still takes the full path, so nothing can be left stale behind the bars. */
-    var vizOnly=dirtyViz && !stale && fsView==='viz' && !vizMenuOpen && !dirtyAll && !dirtyBar && !dirtyMain
+    var vizOnly=dirtyViz && !stale && fsView==='viz' && !vizMenuOpen && !audioPopup && !dirtyAll && !dirtyBar && !dirtyMain
                 && !dirtyNav && !dirtyQueue && !dirtySearch && !dirtyTitle;
     clearDirty();
     if(vizOnly){ drawVizBand(gr); return; }
-    HB_DOTS=[]; drawFullscreen(gr);if(lyDialog||(ctxMenu&&ctxMenu.kind==='lyrics')||(confirmDel&&confirmDel.kind==='lyricsdelete'))drawOverlays(gr); return;
+    HB_DOTS=[]; drawFullscreen(gr);if(audioPopup||lyDialog||(ctxMenu&&ctxMenu.kind==='lyrics')||(confirmDel&&confirmDel.kind==='lyricsdelete'))drawOverlays(gr); return;
   }
   var anyPartial=dirtyBar||dirtyQueue||dirtySearch||dirtyMain||dirtyNav||dirtyTitle;
   // A partial paint skips drawOverlays, so a modal's dim backdrop would not be reapplied over the
@@ -390,7 +393,9 @@ function drawMain(gr){
   applyKeyMode();
   syncTrackSelection();
   if(view==='search'||inlineFilterActive()) startCaret(); else stopCaret();
+  HB_MAIN_LYRICS_CLOSE=null;
   var r=R.main; panelBg(gr,r,COL.base);
+  if(view==='lyrics'){drawExpandedLyrics(gr,r);return;}
   if(view==='home'){ drawHome(gr,r); return; }
   if(view==='search'){ drawSearch(gr,r); return; }
   if(view==='artist'){ drawArtist(gr,r); return; }
@@ -412,6 +417,7 @@ function dismissTransientMenus(){
 function on_focus(is_focused){
   if(!is_focused&&sidebarPlaylistDrag)cancelSidebarPlaylistDrag();
   if(!is_focused&&mainQueueDrag)cancelMainQueueDrag();
+  if(!is_focused&&drag==='queuewidth'){storeQueueWidth(R.queue.w);drag=null;}
   if(!is_focused)pointerDown=false;
   if(!is_focused){stopQueueEdgeScroll();if(queueDrag){queueDrag=null;if(drag==='queue')drag=null;}dismissTransientMenus();}
 }
@@ -431,6 +437,7 @@ function on_mouse_lbtn_down(x,y,mask){
     queueSelection=null;
     if(HB_QUEUE_NP&&inRect(x,y,HB_QUEUE_NP)){var ready=queueCurrentIndex(playOrderEntries());if(ready>=0)selectQueueRow({upIndex:ready,handle:HB_QUEUE_NP.handle});}
   }
+  if(queueResizeHit(x,y)){clearPlaylistNameTooltip();drag='queuewidth';return;}
   if(sidebarResizeHit(x,y)){clearPlaylistNameTooltip();drag='sidebar';return;}
 
   if(editInputActive() && searchTextHit && searchBoxContains(x,y)){
@@ -462,7 +469,7 @@ function on_mouse_rbtn_up(x,y){
   }
   if(ctxMenu||confirmDel||renameEdit||dupPrompt||rgPrompt||audioPopup) return true;   // a modal is open: swallow
   queueKeyboardFocus=queuePaneHit(x,y);
-  if((fsMode&&fsView==='lyrics'&&y<H-172)||(!fsMode&&queueVisible()&&rightTab==='lyrics'&&inRect(x,y,{x0:R.queue.x,y0:R.queue.y+50,x1:R.queue.x+R.queue.w,y1:R.queue.y+R.queue.h}))){
+  if((!fsMode&&view==='lyrics'&&inRect(x,y,{x0:R.main.x,y0:R.main.y,x1:R.main.x+R.main.w,y1:R.main.y+R.main.h}))||(fsMode&&fsView==='lyrics'&&y<H-M.barH-22)||(!fsMode&&queueVisible()&&rightTab==='lyrics'&&inRect(x,y,{x0:R.queue.x,y0:R.queue.y+50,x1:R.queue.x+R.queue.w,y1:R.queue.y+R.queue.h}))){
     lyricPanelMenu(x,y);return true;
   }
   if(!fsMode&&queueVisible()&&rightTab==='queue'&&inRect(x,y,{x0:R.queue.x,y0:R.queue.y,x1:R.queue.x+R.queue.w,y1:R.queue.y+R.queue.h})){
@@ -611,7 +618,7 @@ function doCtrl(act){
   else if(act==='prev') doPrev();
   else if(act==='shuffle') toggleShuffle();
   else if(act==='repeat') cycleRepeat();
-  else if(act==='fullscreen'){ enterFullscreen(); return; }
+  else if(act==='fullscreen'){ if(fsMode)exitFullscreen();else enterFullscreen(); return; }
   repaintAll();
 }
 function on_mouse_lbtn_up(x,y,mask){
@@ -625,6 +632,7 @@ function on_mouse_lbtn_up(x,y,mask){
   if(queueDrag){updateQueueDrag(x,y);finishQueueDrag();return;}
   rgTipClear();
   var t;
+  if(drag==='queuewidth'){drag=null;storeQueueWidth(R.queue.w);repaintAll();return;}
   if(drag==='sidebar'){
     drag=null;sidebarWidth=R.navW;
     try{window.SetProperty('Sidebar: width',sidebarWidth);}catch(e){}
@@ -713,13 +721,14 @@ function on_mouse_lbtn_up(x,y,mask){
   }
   if(HB_PLSORT && inRect(x,y,HB_PLSORT)){ plSortMenuOpen=true; repaintAll(); return; }
   if(HB_PLSORTDIR && inRect(x,y,HB_PLSORTDIR)){ togglePlSortDir(); return; }
-  if(((fsMode&&fsView==='lyrics')||(!fsMode&&queueVisible()&&rightTab==='lyrics'))&&lyricActionClick(x,y))return;
+  if(((fsMode&&fsView==='lyrics')||(!fsMode&&(view==='lyrics'||queueVisible()&&rightTab==='lyrics')))&&lyricActionClick(x,y))return;
   if(fsMode){
     if(vizMenuOpen){                                  // the style list is modal while it is open
       if((t=hit(VIZ_HB,x,y))){ setVizStyle(t.v); return; }
       vizMenuOpen=false; repaintAll(); return;
     }
     if(HB_VIZ && fsView==='viz' && inRect(x,y,HB_VIZ)){ vizMenuOpen=true; repaintAll(); return; }
+    if((t=hit(HB_AUDIO,x,y))){ audioOpen(); return; }
     if((t=hit(HB_FS,x,y))){ doFsAct(t.act); return; }
     if((t=hit(HB_CTRL,x,y))){ doCtrl(t.act); return; }
     return;
@@ -733,17 +742,19 @@ function on_mouse_lbtn_up(x,y,mask){
   if(rightTab==='queue'&&queueVisible()&&HB_QUEUE_CLEAR&&inRect(x,y,HB_QUEUE_CLEAR)){
     if(!HB_QUEUE_CLEAR.disabled)promptClearUpNext();return;
   }
+  if(HB_EXPAND_LYRICS&&inRect(x,y,HB_EXPAND_LYRICS)){if(view==='lyrics')closeExpandedLyrics();else openExpandedLyrics();return;}
+  if(view==='lyrics'&&HB_MAIN_LYRICS_CLOSE&&inRect(x,y,HB_MAIN_LYRICS_CLOSE)){closeExpandedLyrics();return;}
   if(HB_QUEUE_TOGGLE && inRect(x,y,HB_QUEUE_TOGGLE)){compactQueueManual=true;compactQueueOpen=!compactQueueOpen;layout();repaintAll();return;}
   if(view==='home' && (t=hit(HB_HOME_VIEW,x,y))){setHomeViewMode(t.mode);return;}
   if(W<1180 && compactQueueOpen && R.queueW && x>=R.queue.x && y>=R.queue.y && y<R.queue.y+R.queue.h){
-    if((t=hit(HB_TABS,x,y))){ rightTab=t.tab; if(rightTab==='lyrics'){loadLyrics();lySnap=true;} else stopLyAnim(); repaintAll(); return; }
+    if((t=hit(HB_TABS,x,y))){ if(!t.disabled)setRightTab(t.tab);return; }
     if((t=hit(HB_Q,x,y)))selectQueueRow(t);
     return;
   }
   if(view==='artist' && HB_ARTBACK && inRect(x,y,HB_ARTBACK)){ view=artistReturnView; HB_ARTBACK=null; repaintAll(); return; }
   if(view==='artist'&&HB_ARTQUEUE&&inRect(x,y,HB_ARTQUEUE)){enqueueArtistHandles(artistQueueHandles());return;}
   if(view==='album' && HB_ALBBACK && inRect(x,y,HB_ALBBACK)){ view=albumReturnView; viewAlbum=null; HB_ALBBACK=null; repaintAll(); return; }
-  if((t=hit(HB_TABS,x,y))){ rightTab=t.tab; if(rightTab==='lyrics'){ loadLyrics(); lySnap=true; } else stopLyAnim(); repaintAll(); return; }
+  if((t=hit(HB_TABS,x,y))){ if(!t.disabled)setRightTab(t.tab);return; }
   if((t=hit(HB_AUDIO,x,y))){ audioOpen(); return; }
   if((t=hit(HB_CTRL,x,y))){ doCtrl(t.act); return; }
   if((t=hit(HB_NAV,x,y))){
@@ -797,6 +808,7 @@ function on_mouse_lbtn_dblclk(x,y,mask){
 
   if(editInputActive() && searchTextHit && searchBoxContains(x,y)){ searchSelectWord(searchHitCursor(x)); drag=null; return; }
   if(ctxMenu||confirmDel||renameEdit||sgMenuOpen||plSortMenuOpen||vizMenuOpen||dupPrompt||rgPrompt||audioPopup) return;
+  if(queueResizeHit(x,y)){resetQueueWidth();return;}
   if(!fsMode&&queueVisible()&&rightTab==='queue'&&x>=R.queue.x&&x<R.queue.x+R.queue.w){
     var queued=hit(HB_Q,x,y);
     if(queued){queueDrag=null;if(drag==='queue')drag=null;queueSelection=null;
@@ -830,6 +842,8 @@ function hoverSig(x,y){
   }
   if(inlineFilterActive() && HB_FILTER_CLOSE && inRect(x,y,HB_FILTER_CLOSE)) return 'filterClose';
   if(HB_QUEUE_TOGGLE && inRect(x,y,HB_QUEUE_TOGGLE)) return 'queueToggle';
+  if(HB_EXPAND_LYRICS&&inRect(x,y,HB_EXPAND_LYRICS))return 'expandLyrics';
+  if(view==='lyrics'&&HB_MAIN_LYRICS_CLOSE&&inRect(x,y,HB_MAIN_LYRICS_CLOSE))return 'closeExpandedLyrics';
   if(rightTab==='queue'&&queueVisible()){
     if(SBQ&&inRect(x,y,SBQ))return 'queueScrollbar';
     if(HB_QUEUE_CLEAR&&inRect(x,y,HB_QUEUE_CLEAR))return 'clearQueue';
@@ -873,12 +887,13 @@ function on_mouse_move(x,y){
   if(mainQueueDrag){updateMainQueueDrag(x,y);if(mainQueueDrag.moved)return;}
   if(drag==='scrollq'){setQueueScroll(y);return;}
   if(queueDrag){updateQueueDrag(x,y);return;}
+  if(drag==='queuewidth'){resizeQueueFromPointer(x);return;}
   if(drag==='sidebar'){
     sidebarWidth=Math.max(64,Math.min(380,x-R.navX-M.gap/2));
     on_size(W,H);repaintAll();return;
   }
   updatePlaylistNameTooltip(x,y);
-  try{window.SetCursor(sidebarResizeHit(x,y)?32644:32512);}catch(e){}
+  try{window.SetCursor(sidebarResizeHit(x,y)||queueResizeHit(x,y)?32644:32512);}catch(e){}
   rgTipTrack(x,y);
   if(drag==='search'){
     searchCursor=searchHitCursor(x);caretOn=true;repaintAll();return;
@@ -1132,6 +1147,7 @@ function navObserveView(){
 }
 function navRestore(s){
   view=s.view;
+  if(view==='lyrics')prepareExpandedLyrics();
   if(s.view==='playlist' && s.pl>=0 && s.pl<plman.PlaylistCount){
     plman.ActivePlaylist=s.pl;
   }
@@ -1330,6 +1346,7 @@ function on_key_down(vkey){
     if(keyboardTrackNavigate(vkey===38?-1:1,shift,ctrl))return;
   }
   if(!ctrl && !alt && vkey===27){
+    if(view==='lyrics'){closeExpandedLyrics();return;}
     if(inlineFilterActive()){closeContextFind();return;}
     if(view==='search'){keyboardLeaveSearch();return;}
     if(trackSel.count){keyboardClearTrackSelection();return;}
@@ -1443,6 +1460,7 @@ function on_mouse_wheel(step){
     navScrollT=clampPx(navScrollT-step*WHEEL_PX,NAV_MAX); startScrollAnim(); return;
   }
   if(mx<R.main.x || mx>=R.main.x+R.main.w) return;
+  if(view==='lyrics'){if(lyStWheel(step))repaintMain();return;}
   if(view==='home'){
     homeScrollT=clampPx(homeScrollT-step*Math.round(WHEEL_PX*1.7),HOME_MAXROW); startScrollAnim();
     return;
@@ -1576,7 +1594,7 @@ function on_playback_stop(reason){
 function on_playback_pause(){syncCompactQueueVisibility();npChanged();}
 function on_playback_time(){
   repaintBar();
-  var lyricsShown=(rightTab==='lyrics')||(fsMode&&fsView==='lyrics');
+  var lyricsShown=view==='lyrics'||(rightTab==='lyrics')||(fsMode&&fsView==='lyrics');
   if(lyricsShown && lyrics && lyrics!=='none' && lyrics.synced){ var c=currentLyricLine(); if(c!==lyCur){ lyCur=c; startLyAnim(); } }
 }
 function on_playback_seek(){ repaintAll(); }

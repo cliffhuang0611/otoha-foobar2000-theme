@@ -53,7 +53,7 @@ var GLYPH = {
   shuffle:chr(0xE8B1), repeat:chr(0xE8EE), repeat1:chr(0xE8ED), volume:chr(0xE767),
   headphones:chr(0xE7F6), equalizer:chr(0xE9E9), audioSettings:chr(0xE9E9),
   search:chr(0xE721), home:chr(0xE80F), add:chr(0xE710), more:chr(0xE712), clock:chr(0xE823),
-  back:chr(0xE72B), forward:chr(0xE72A)
+  back:chr(0xE72B), forward:chr(0xE72A), microphone:chr(0xE720)
 };
 var CH_DOT=chr(0xB7), CH_BULL=chr(0x2022);
 
@@ -86,6 +86,9 @@ function tCE(gr,s,f,c,x,y,w,h){ fitV(gr,f,y,h); gr.GdiDrawText(s,f,c,x,fitY,w,fi
 
 /* ------------------------- vector icons (SVG rasterized via gdi.LoadSVG, tinted + cached) ------------------------- */
 var ICONS={
+ lyricsInMain:"<path d='M4 4h7v2H6v12h12v-5h2v7H4zm9-1h8v8h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H13z'/>",
+ microphone:"<path d='M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21H8v2h8v-2h-3v-3.07A7 7 0 0 0 19 11z'/>",
+ dismiss:"<path d='M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z'/>",
  play:"<path d='M8 5v14l11-7z'/>",
  pause:"<rect x='6' y='5' width='4' height='14' rx='1.3'/><rect x='14' y='5' width='4' height='14' rx='1.3'/>",
  prev:"<path d='M6 6h2.2v12H6zm3 6l9 6V6z'/>",

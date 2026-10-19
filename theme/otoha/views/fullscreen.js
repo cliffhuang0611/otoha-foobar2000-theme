@@ -338,39 +338,15 @@ function drawFsViz(gr,bot){
    moved. The picker is deliberately NOT drawn here -- its menu hangs into the top of the band, so
    while it is open on_paint takes the full path instead (see the fullscreen branch there). */
 function drawVizBand(gr){
-  var bot=H-172;
+  var bot=H-M.barH-22;
   gr.FillSolidRect(0,VIZ_TOP,W,Math.max(0,bot-VIZ_TOP),COL.base);
   drawVizBody(gr,VIZ_TOP,bot);
-}
-function drawFsBar(gr){
-  var playing=fb.IsPlaying&&!fb.IsPaused, by=H-150;
-  var sbX=72, sbW=W-144, sbY=by+30;
-  var len=fb.PlaybackLength, pos=(drag==='seek')?dragFrac:(len>0?fb.PlaybackTime/len:0);
-  var rail=RGBA(255,255,255,55);
-  HB_SEEK=drawTrackBar(gr,sbX,sbY,sbW,4,rail,pos);
-  tR(gr,fmtTime((drag==='seek')?len*dragFrac:fb.PlaybackTime),FONT.time,COL.text2,sbX-54,sbY-6,46,16);
-  tL(gr,fmtTime(len),FONT.time,COL.text2,sbX+sbW+8,sbY-6,46,16);
-  var cxC=Math.round(W/2), cy=by+86, pb=56, pbx=cxC-pb/2, pby=cy-pb/2;
-  ctrlBtn(gr,'shuffle',cxC-150,cy,pbShuffle,'shuffle');
-  ctrlBtn(gr,'prev',cxC-84,cy,false,'prev');
-  gr.FillEllipse(pbx,pby,pb,pb,COL.text);
-  drawIcon(gr,playing?'pause':'play',COL.black,pbx,pby,pb,pb,Math.round(pb*0.5));
-  HB_CTRL.push({x0:pbx,y0:pby,x1:pbx+pb,y1:pby+pb,act:'play'});
-  ctrlBtn(gr,'next',cxC+84,cy,false,'next');
-  ctrlBtn(gr,pbRepeat===2?'repeat1':'repeat',cxC+150,cy,pbRepeat>0,'repeat');
-  fsIcon(gr,'equalizer',fsView==='viz'?COL.accent:COL.text2,72,cy-13,26,'viz');
-  fsIcon(gr,'mic',fsView==='lyrics'?COL.accent:COL.text2,114,cy-13,26,'lyrics');
-  var rx=W-72;
-  fsIcon(gr,'compress',COL.text2,rx-26,cy-13,26,'exit');
-  var volW=120, volX=rx-26-46-volW, volY=cy-2;
-  drawIcon(gr,'volume',COL.text2,volX-32,cy-12,24,24,20);
-  HB_VOL=drawTrackBar(gr,volX,volY,volW,4,rail,clamp01(vol2pos(fb.Volume)));
 }
 function drawFullscreen(gr){
   HB_LY_ACTION=[];
   HB_CTRL=[]; HB_SEEK=null; HB_VOL=null; HB_FS=[]; SB=null; SBH=null; SBN=null;
   gr.FillSolidRect(0,0,W,H,COL.base);
-  var bot=H-172;
+  var bot=H-M.barH-22;
   if(fsView==='lyrics') drawFsLyrics(gr,bot);
   else if(fsView==='viz') drawFsViz(gr,bot);
   else {
@@ -378,5 +354,5 @@ function drawFullscreen(gr){
     if(src){ tL(gr,'PLAYING FROM PLAYLIST',FONT.fsSrc,COL.text2,72,54,W-144,18); tL(gr,src,FONT.sect,COL.text,72,76,W-144,28); }
     drawFsDefault(gr,bot);
   }
-  drawFsBar(gr);
+  drawBar(gr,true);
 }
