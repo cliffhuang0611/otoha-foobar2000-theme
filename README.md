@@ -164,8 +164,10 @@ Otoha installs independently; a Verdant installation is not required.
 - **Resizable Queue/Lyrics panel**: drag the divider on its left edge; double-click it to reset.
   Large windows default to 340px, with a separate saved width for compact windows (240px by default).
   Window resizing clamps the panel to available space without overwriting the saved width.
-- **Expanded lyrics**: click the expand icon beside the Queue/Lyrics tabs to show lyrics in the main
-  panel and Queue on the right. Close or Escape returns to the previous page and scroll position.
+- **Expanded lyrics**: click the microphone toggle beside the Queue/Lyrics tabs to show lyrics in the main
+  panel and Queue on the right. The microphone turns accented while active; the sidebar Lyrics tab
+  is muted with an inline indicator and tooltip explaining that lyrics are open in the main view.
+  Toggle off, Close, or Escape returns to the previous page and scroll position and restores sidebar lyrics.
   Back/Forward navigates normally; returning to Lyrics shows the current track, including a retained
   ready-to-play track while stopped. Home, Search, and playlists navigate away normally.
 
@@ -394,10 +396,20 @@ See [keyboard reference](theme/otoha/KEYBOARD_SHORTCUTS.txt) for additional deta
 Otoha’s charcoal interface and Frosted Cyan accents, shown with a local music library.
 Click an image to view it at full resolution.
 
-| Artist and lyrics | Lyrics editor |
+| Home and sidebar lyrics | Grouped library and Play order |
 | --- | --- |
-| [![Artist albums with Japanese lyrics](docs/images/otoha-artist.png)](docs/images/otoha-artist.png) | [![Lyrics editor with timestamps and playback controls](docs/images/otoha-lyrics-editor.png)](docs/images/otoha-lyrics-editor.png) |
-| Browse an artist’s albums alongside the lyrics panel. | Add timestamps and save lyrics to files or track metadata. |
+| [![Home and sidebar lyrics](docs/images/otoha-home-lyrics.png)](docs/images/otoha-home-lyrics.png) | [![Grouped library and Play order](docs/images/all-songs.png)](docs/images/all-songs.png) |
+| Browse your library while following synced lyrics. | Group All Songs by artist and album alongside the editable Play order. |
+
+| Expanded lyrics and Queue | Lyrics editor |
+| --- | --- |
+| [![Expanded lyrics and Queue](docs/images/otoha-expanded-lyrics.png)](docs/images/otoha-expanded-lyrics.png) | [![Lyrics editor](docs/images/otoha-lyrics-editor.png)](docs/images/otoha-lyrics-editor.png) |
+| Follow lyrics in the main panel while keeping Queue visible. | Add timestamps and save lyrics to files or track metadata. |
+
+| Fullscreen bars | Fullscreen radial ring |
+| --- | --- |
+| [![Fullscreen bars](docs/images/fullscreen-visualizer.png)](docs/images/fullscreen-visualizer.png) | [![Fullscreen radial ring](docs/images/otoha-visualizer-radial.png)](docs/images/otoha-visualizer-radial.png) |
+| Fullscreen visualizer with the shared playback and output controls. | Radial visualization around the current album artwork. |
 
 ---
 
@@ -410,10 +422,13 @@ Click an image to view it at full resolution.
 - **All Songs** — your entire library in one virtualised list, optionally grouped by artist, album,
   or both. Handles thousands of tracks without stuttering.
 - **Search** — artists, albums, and tracks, with album pages and multi-token/fuzzy track matching.
-- **Queue / Lyrics pane** — a finite Play order list highlighting the current track,
+- **Resizable Queue / Lyrics pane** — separate saved widths for compact and large windows;
+  a finite Play order list highlighting the current track,
   or synced `.lrc` / plain `.txt` lyrics that roll with the track. Double-click a queue row to play it.
+- **Expanded lyrics** — show lyrics in the main panel with Queue alongside, using the microphone
+  toggle. Navigation history restores your previous page and scroll position.
 - **Fullscreen mode** — big now-playing art, rolling lyrics, or an FFT audio visualizer fed from
-  real PCM. Four visualizer styles.
+  real PCM. Four visualizer styles, with the same playback, volume, and output controls as normal view.
 - **Normalize volume** — one button that levels your whole library so you stop reaching for the
   volume knob between albums. [How it works ↓](#normalize-volume)
 - **Shuffle that tells the truth** — shuffle plays from a hidden shuffled copy of the playlist, so
