@@ -12,11 +12,12 @@
         - finds your foobar2000 (portable or standard)
         - optionally backs up replaced files with -Backup (newest three sets retained)
         - copies the theme into <profile>\otoha\
-        - installs any of the two required components you don't already have
+        - installs any of the two required components you don't already have, and updates a
+          JSplitter too old for Chinese and Japanese input (before 3.9.8, Windows 10 or later)
         - applies the layout, by whichever of two routes suits your setup
 
     What it will NOT do
-        Overwrite anything that already exists except its own theme folder. Your library,
+        Overwrite anything else that already exists. Your library,
         playlists, output device, DSPs and component settings are left alone. If you already
         run Columns UI, even your colours, fonts and playlist columns survive -- only the
         panel layout is replaced.
@@ -196,10 +197,18 @@ Copy-Tree $payload.Theme $themeDest $true
 Ok ("theme -> {0}" -f $themeDest)
 
 # ---------------------------------------------------------------------------
-# 5. components -- only the ones that are missing, never a downgrade
+# 5. components -- the ones that are missing, plus a JSplitter without IME support
 # ---------------------------------------------------------------------------
 Step '[5/6] Components'
 $compDest = Join-Path $fb.Profile 'user-components-x64'
+# 3.9.8 is the first JSplitter with the on_ime callbacks. The bundled 4.x needs Windows 10.
+# An unreadable version counts as "not old", so a component is never replaced on a guess.
+function Test-OldJSplitter($dll) {
+    if ([Environment]::OSVersion.Version.Major -lt 10 -or -not (Test-Path -LiteralPath $dll)) { return $false }
+    $v = (Get-Item -LiteralPath $dll).VersionInfo
+    if (-not $v.FileMajorPart) { return $false }
+    return [version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart) -lt [version]'3.9.8'
+}
 if ($SkipComponents) {
     Note 'skipped (-SkipComponents)'
 } elseif (-not (Test-Path $payload.Comp)) {
@@ -208,7 +217,11 @@ if ($SkipComponents) {
     New-Item -ItemType Directory -Force -Path $compDest | Out-Null
     foreach ($c in Get-ChildItem $payload.Comp -Directory) {
         $target = Join-Path $compDest $c.Name
-        if (Test-Path $target) {
+        if ($c.Name -eq 'foo_uie_jsplitter' -and (Test-OldJSplitter (Join-Path $target 'foo_uie_jsplitter.dll'))) {
+            Save-Existing $target | Out-Null
+            Copy-Tree $c.FullName $target $false
+            Ok ("{0} -- updated for Chinese and Japanese input" -f $c.Name)
+        } elseif (Test-Path $target) {
             Note ("{0} -- already installed, left alone" -f $c.Name)
         } else {
             Copy-Tree $c.FullName $target $false
