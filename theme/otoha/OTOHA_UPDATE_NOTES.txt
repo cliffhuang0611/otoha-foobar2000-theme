@@ -100,7 +100,7 @@ Changes from otoha-search-compatibility-fix.zip:
 - Ctrl+F requires removing foobar2000's default [main] Edit / Search binding in
   File > Preferences > Keyboard Shortcuts, as you already did.
 
-IME limitation:
+IME limitation (resolved in Otoha 1.4.0 with JSplitter 3.9.17; this describes older versions):
 JSplitter's GDI-drawn search fields do not expose a native caret position to
 Windows Japanese IME. Japanese text can still be entered and committed in the
 inline field, but the preedit/candidate window may appear at the top left.

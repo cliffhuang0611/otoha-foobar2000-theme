@@ -415,6 +415,8 @@ function dismissTransientMenus(){
   repaintAll();
 }
 function on_focus(is_focused){
+  if(!is_focused&&ime.text!==''){ime.text='';ime.cursor=0;ime.ended=Date.now();repaintAll();}   // Windows ends a composition here
+  ime.sent='';
   if(!is_focused&&sidebarPlaylistDrag)cancelSidebarPlaylistDrag();
   if(!is_focused&&mainQueueDrag)cancelMainQueueDrag();
   if(!is_focused&&drag==='queuewidth'){storeQueueWidth(R.queue.w);drag=null;}
@@ -441,6 +443,7 @@ function on_mouse_lbtn_down(x,y,mask){
   if(sidebarResizeHit(x,y)){clearPlaylistNameTooltip();drag='sidebar';return;}
 
   if(editInputActive() && searchTextHit && searchBoxContains(x,y)){
+    if(imeComposing())return;   // the painted positions include text that is not in the field yet
     var shift=false; try{shift=utils.IsKeyPressed(0x10);}catch(e){}
     var pos=searchHitCursor(x);
     if(!shift) searchAnchor=pos;
@@ -806,7 +809,7 @@ function on_mouse_lbtn_dblclk(x,y,mask){
   var modifiers=mouseSelectionModifiers(mask);
   if(modifiers.shift||modifiers.ctrl)return;
 
-  if(editInputActive() && searchTextHit && searchBoxContains(x,y)){ searchSelectWord(searchHitCursor(x)); drag=null; return; }
+  if(editInputActive() && searchTextHit && searchBoxContains(x,y)){ if(imeComposing())return; searchSelectWord(searchHitCursor(x)); drag=null; return; }
   if(ctxMenu||confirmDel||renameEdit||sgMenuOpen||plSortMenuOpen||vizMenuOpen||dupPrompt||rgPrompt||audioPopup) return;
   if(queueResizeHit(x,y)){resetQueueWidth();return;}
   if(!fsMode&&queueVisible()&&rightTab==='queue'&&x>=R.queue.x&&x<R.queue.x+R.queue.w){
@@ -957,13 +960,11 @@ function on_char(code){
   // Never insert a stray character into either custom-drawn text editor.
   var ctrl=false,alt=false;
   try{ctrl=utils.IsKeyPressed(0x11);alt=utils.IsKeyPressed(0x12);}catch(e){}
-  if(renameEdit){
-    if(!ctrl&&!alt&&code>=32&&code!==127)renameReplace(String.fromCharCode(code));
-    return;
-  }
-  if(!editInputActive() || ctxMenu||confirmDel||dupPrompt||rgPrompt||audioPopup) return;
+  if(activeTextField()===null)return;
   // Backspace / Delete and navigation are handled on_key_down exactly once.
-  if(!ctrl&&!alt&&code>=32&&code!==127) searchReplace(String.fromCharCode(code));
+  var text=typedText(code,ctrl,alt);
+  if(!text)return;
+  if(renameEdit)renameReplace(text);else searchReplace(text);
 }
 /* ---- Windows-style keyboard navigation and playback actions -----------------
    Foobar and the panel are two separate Windows keyboard focus targets. These
@@ -1301,6 +1302,7 @@ function keyboardAction(action){
   return false;
 }
 function on_key_down(vkey){
+  if(imeOwnsKey(vkey))return;
   if(vkey===27&&sidebarPlaylistDrag){cancelSidebarPlaylistDrag();return;}
   if(vkey===27&&mainQueueDrag){cancelMainQueueDrag();return;}
   if(vkey===27&&queueDrag){stopQueueEdgeScroll();queueDrag=null;if(drag==='queue')drag=null;repaintAll();return;}
@@ -1398,7 +1400,7 @@ function on_key_down(vkey){
     var to;
     if(!shift&&!ctrl&&searchHasSelection())to=vkey===37?searchSelection()[0]:searchSelection()[1];
     else if(ctrl)to=vkey===37?searchWordLeft(searchCursor):searchWordRight(searchCursor);
-    else to=searchCursor+(vkey===37?-1:1);
+    else to=vkey===37?glyphLeft(editText(),searchCursor):glyphRight(editText(),searchCursor);
     searchMove(to,shift);return;
   }
   if(vkey===36){searchMove(0,shift);return;}

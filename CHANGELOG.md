@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Show Chinese and Japanese IME text inside Search, the Ctrl+F filter, and Rename while it is being composed, underlined until confirmed. Requires JSplitter 3.9.17; older versions behave as before.
+- Tell Windows where the text field is, so the IME can open its candidate list beside it.
+- Leave the field and its selection unchanged when a composition is cancelled, and keep unconfirmed text when Save is clicked in Rename.
+- Treat rare kanji, emoji, and combined characters as one character for the caret, Backspace, Delete, and mouse clicks.
+- Stop typing in fullscreen from changing a hidden Search.
+
 ## 1.3.1
 
 - Fix Play order showing and playing the wrong playlist after another playlist is deleted, moved, or inserted, in Otoha or elsewhere. Page history follows too.
