@@ -377,16 +377,17 @@ See [keyboard reference](theme/otoha/KEYBOARD_SHORTCUTS.txt) for additional deta
 
 ### Compatibility and known limitations
 
-- The personal setup uses **foobar2000 v2 (64-bit), Columns UI, and JSplitter 3.8.12**.
+- Otoha runs on **foobar2000 v2 (64-bit), Columns UI, and JSplitter 3.8.12 or later**.
+  Chinese and Japanese input needs [JSplitter 3.9.17](https://github.com/dima-lur/jsplitter/releases/tag/v3.9.17) to work fully (see below).
   Native file operations and conversion options depend on installed foobar2000 components.
 - Remove conflicting foobar2000 hotkeys if they intercept panel keys, particularly the native
   Ctrl+F Search assignment. Bind Ctrl+R to your preferred native rescan command yourself.
 - Panel keyboard focus at startup is host-dependent; click the theme panel if shortcuts are not received.
   Optional `Otoha: …` menu commands register only when the host supports that API; assigning
   application-wide shortcuts is manual.
-- Japanese input works in the inline fields, but Windows IME composition/candidates may appear
-  near the primary monitor's top-left corner. This fork keeps inline editing rather than adding
-  a separate input dialog or native panel.
+- With **JSplitter 3.9.17**, Search, the Ctrl+F filter and Rename show IME text underlined while you
+  compose it and tell Windows where to open the candidate list. With 3.8.12, confirmed text is
+  still inserted, but the IME's own window may open near the primary monitor's top-left corner.
 - Mouse Back/Forward buttons are not remapped by this theme. No AutoHotkey helper is included.
 
 ---
@@ -545,14 +546,14 @@ can rename, move, convert, or otherwise modify files through foobar2000’s nati
 ```
 theme/otoha/        the theme — copied verbatim into <profile>\otoha\
   main.js             entry point: declares the panel, sets the module load order
-  core/               props, tokens, utils, title formats, memory caps, job scheduler
+  core/               props, tokens, utils, title formats, memory caps, job scheduler, IME text input
   data/               art, library, playback, lyrics, replaygain, dedupe, playlist edit
   ui/                 skeletons + shimmer, window chrome and shared widgets
   views/              nav, playlist, home, artist, songs, search, queue, bar, fullscreen
   app.js              panel state, layout, paint dispatch, input, foobar callbacks
 components/           the two foobar components, bundled for the installer
 dist-config/          Otoha layout and installer component snapshots
-tests/                behaviour, regression and paint tests (not shipped)
+tests/                behaviour, regression, IME and paint tests (not shipped)
 tools/
   deploy.ps1          dev sync into the foobar profile ( -Watch to auto-sync )
   install.ps1/.bat    optional installer; manual setup is described above
@@ -578,7 +579,7 @@ pass `-FoobarProfile`.
 Run the tests with Node 20 or later; they need no packages and no foobar2000:
 
 ```powershell
-node --test tests/regressions.test.js tests/features.test.js tests/paint.test.js
+node --test tests/regressions.test.js tests/features.test.js tests/paint.test.js tests/ime.test.js
 ```
 
 They run the whole theme against a simulated foobar2000 (`tests/host.js`), so they check behaviour and

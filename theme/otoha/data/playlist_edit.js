@@ -217,8 +217,8 @@ function renameWordRight(pos){
 function renameDelete(back,word){
   if(!renameEdit)return;
   if(renameHasSelection()){renameReplace('');return;}
-  var pos=back?(word?renameWordLeft(renameEdit.cursor):Math.max(0,renameEdit.cursor-1))
-              :(word?renameWordRight(renameEdit.cursor):Math.min(renameEdit.text.length,renameEdit.cursor+1));
+  var pos=back?(word?renameWordLeft(renameEdit.cursor):glyphLeft(renameEdit.text,renameEdit.cursor))
+              :(word?renameWordRight(renameEdit.cursor):glyphRight(renameEdit.text,renameEdit.cursor));
   if(pos===renameEdit.cursor)return;
   renameEdit.anchor=pos;renameReplace('');
 }
@@ -234,8 +234,8 @@ function renameHitCursor(x){
   if(!renameEdit || !renameEdit.hit)return renameEdit?renameEdit.text.length:0;
   var h=renameEdit.hit,edges=h.edges;
   if(x<=h.x)return h.start;
-  for(var i=0;i<edges.length-1;i++)if(x<h.x+(edges[i]+edges[i+1])/2)return h.start+i;
-  return h.start+edges.length-1;
+  for(var i=0;i<edges.length-1;i++)if(x<h.x+(edges[i]+edges[i+1])/2)return glyphSnap(renameEdit.text,h.start+i);
+  return glyphSnap(renameEdit.text,h.start+edges.length-1);
 }
 function renameKeyDown(vkey,ctrl,shift,alt){
   if(!renameEdit)return false;
@@ -252,7 +252,7 @@ function renameKeyDown(vkey,ctrl,shift,alt){
     var pos;
     if(!shift && !ctrl && renameHasSelection())pos=vkey===37?renameSelection()[0]:renameSelection()[1];
     else if(ctrl)pos=vkey===37?renameWordLeft(renameEdit.cursor):renameWordRight(renameEdit.cursor);
-    else pos=renameEdit.cursor+(vkey===37?-1:1);
+    else pos=vkey===37?glyphLeft(renameEdit.text,renameEdit.cursor):glyphRight(renameEdit.text,renameEdit.cursor);
     renameMove(pos,shift);return true;
   }
   if(vkey===36){renameMove(0,shift);return true;}
@@ -261,7 +261,8 @@ function renameKeyDown(vkey,ctrl,shift,alt){
   if(vkey===46){renameDelete(false,ctrl);return true;}
   return true;
 }
-function commitRename(){ if(!renameEdit) return; var t=renameEdit.text.replace(/^\s+|\s+$/g,''); if(t) plman.RenamePlaylist(renameEdit.pl,t); renameEdit=null; applyKeyMode(); repaintAll(); }
+// Save takes what the field shows, including text the IME has not confirmed yet.
+function commitRename(){ if(!renameEdit) return; if(imeComposing()) renameReplace(ime.text); var t=renameEdit.text.replace(/^\s+|\s+$/g,''); if(t) plman.RenamePlaylist(renameEdit.pl,t); renameEdit=null; applyKeyMode(); repaintAll(); }
 function cancelRename(){ renameEdit=null; applyKeyMode(); repaintAll(); }
 function doDeletePlaylist(pl){
   var wasShown=(view==='playlist' && pl===plman.ActivePlaylist);

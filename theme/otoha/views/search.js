@@ -7,7 +7,7 @@
    caret/selection state rather than treating all input as append-only. */
 var searchCursor=0,searchAnchor=0,searchViewStart=0,searchTextHit=null;
 /* One GDI-drawn editor shared by global Search and Ctrl+F filtering.
-   Keep direct inline Japanese text input (IME positioning is host-controlled). */
+   IME composition is handled in core/textinput.js. */
 function editInputActive(){ return view==='search'||inlineFilterActive(); }
 function editText(){ return inlineFilterActive()?filterQuery:searchQuery; }
 function setEditText(v){ if(inlineFilterActive())filterQuery=v;else searchQuery=v; }
@@ -55,13 +55,13 @@ function searchWordRight(pos){
 }
 function searchDeleteBack(word){
   if(searchHasSelection()){searchReplace('');return;}
-  var pos=word?searchWordLeft(searchCursor):Math.max(0,searchCursor-1);
+  var pos=word?searchWordLeft(searchCursor):glyphLeft(editText(),searchCursor);
   if(pos===searchCursor)return;
   searchAnchor=pos;searchReplace('');
 }
 function searchDeleteForward(word){
   if(searchHasSelection()){searchReplace('');return;}
-  var pos=word?searchWordRight(searchCursor):Math.min(editText().length,searchCursor+1);
+  var pos=word?searchWordRight(searchCursor):glyphRight(editText(),searchCursor);
   if(pos===searchCursor)return;
   searchAnchor=pos;searchReplace('');
 }
@@ -144,8 +144,8 @@ function searchHitCursor(px){
   var h=searchTextHit;if(!h)return editText().length;
   var edges=h.edges;
   if(px<=h.x)return h.start;
-  for(var i=0;i<edges.length-1;i++)if(px<h.x+(edges[i]+edges[i+1])/2)return h.start+i;
-  return h.start+edges.length-1;
+  for(var i=0;i<edges.length-1;i++)if(px<h.x+(edges[i]+edges[i+1])/2)return glyphSnap(editText(),h.start+i);
+  return glyphSnap(editText(),h.start+edges.length-1);
 }
 function searchSelectWord(pos){
   var left=searchWordLeft(pos),right=searchWordRight(pos);
@@ -154,7 +154,6 @@ function searchSelectWord(pos){
 var SBOX_H=44,SBOX_TOP=26;
 function drawSearchBox(gr,r,inline){
   var rect=searchBoxRect(),x0=rect.x+2,boxH=SBOX_H,boxY=rect.y+4,boxW=rect.w-8;
-  var query=editText();
   gr.FillSolidRect(x0-2,boxY-4,boxW+8,boxH+8,COL.base);
   gr.FillRoundRect(x0,boxY,boxW,boxH,boxH/2,boxH/2,RGB(42,42,42));
   // No native-input popup: use all available width for inline editing.
@@ -163,35 +162,47 @@ function drawSearchBox(gr,r,inline){
   var showIcon=boxW>=70;
   var txtX=x0+(showIcon?48:9),txtW=Math.max(1,x0+boxW-12-txtX);
   if(showIcon)drawIcon(gr,'search',COL.text2,x0+16,boxY,22,boxH,18);
-  var empty=!query.length,caretH=20,caretY=boxY+(boxH-caretH)/2,caretX;
-  searchCursor=Math.max(0,Math.min(searchCursor,query.length));
-  searchAnchor=Math.max(0,Math.min(searchAnchor,query.length));
+  var typed=editText();
+  searchCursor=Math.max(0,Math.min(searchCursor,typed.length));
+  searchAnchor=Math.max(0,Math.min(searchAnchor,typed.length));
+  var shownAs=imeView(typed,searchCursor,searchAnchor),query=shownAs.text,cursor=shownAs.cursor;
+  var empty=!query.length,caretH=20,caretY=boxY+(boxH-caretH)/2,caretX,imeX;
   if(empty){
-    searchViewStart=0;caretX=txtX;
+    searchViewStart=0;caretX=imeX=txtX;
     searchTextHit={x:txtX,start:0,edges:[0]};
     tL(gr,inline?'Filter tracks...':'What do you want to play?',FONT.searchTxt,COL.text3,txtX+12,boxY,Math.max(1,txtW-12),boxH);
   }else{
-    var fs=FONT.searchTxt,start=Math.min(searchViewStart,searchCursor);
-    while(start<searchCursor && gr.CalcTextWidth(query.slice(start,searchCursor),fs)>txtW-8)start++;
-    while(start>0 && gr.CalcTextWidth(query.slice(start-1,searchCursor),fs)<txtW-8)start--;
+    var fs=FONT.searchTxt,start=glyphSnap(query,Math.min(searchViewStart,cursor));
+    while(start<cursor && gr.CalcTextWidth(query.slice(start,cursor),fs)>txtW-8)start=glyphRight(query,start);
+    while(start>0 && gr.CalcTextWidth(query.slice(glyphLeft(query,start),cursor),fs)<txtW-8)start=glyphLeft(query,start);
     searchViewStart=start;
     var ends=[0],end=start,i;
-    for(i=start;i<query.length;i++){
-      var cw=gr.CalcTextWidth(query.slice(start,i+1),fs);
+    while(end<query.length){
+      var stop=glyphRight(query,end),cw=gr.CalcTextWidth(query.slice(start,stop),fs);
       if(cw>txtW-5)break;
-      ends.push(cw);end=i+1;
+      for(i=end+1;i<stop;i++)ends.push(ends[end-start]);   // inside one character: same edge
+      ends.push(cw);end=stop;
     }
     var shown=query.slice(start,end),sel=searchSelection();
     searchTextHit={x:txtX,start:start,edges:ends};
-    if(sel[1]>start && sel[0]<end){
+    if(!shownAs.composing && sel[1]>start && sel[0]<end){
       var a=Math.max(start,sel[0]),b=Math.min(end,sel[1]);
       var left=gr.CalcTextWidth(query.slice(start,a),fs),right=gr.CalcTextWidth(query.slice(start,b),fs);
       gr.FillSolidRect(txtX+left,boxY+9,Math.max(1,right-left),boxH-18,RGBA(72,132,196,175));
     }
     tL(gr,shown,fs,COL.text,txtX,boxY,txtW,boxH);
-    caretX=txtX+gr.CalcTextWidth(query.slice(start,searchCursor),fs);
+    caretX=txtX+gr.CalcTextWidth(query.slice(start,cursor),fs);
+    imeX=shownAs.composing?txtX+drawComposition(gr,query,shownAs,start,end,fs,txtX,caretY+caretH+2):caretX;
   }
   if(caretOn)gr.FillSolidRect(caretX,caretY,2,caretH,empty?COL.text2:COL.text);
+  if(activeTextField()===(inline?'filter:'+filterScope:'search'))imePlace(imeX,boxY+boxH);
+}
+// Underline unconfirmed IME text. Returns where it starts, relative to the painted text.
+function drawComposition(gr,text,shownAs,start,end,font,x,y){
+  var a=Math.max(start,shownAs.a),b=Math.min(end,shownAs.b);
+  var left=gr.CalcTextWidth(text.slice(start,a),font);
+  if(b>a)gr.FillSolidRect(x+left,y,Math.max(1,gr.CalcTextWidth(text.slice(start,b),font)-left),2,COL.accent);
+  return left;
 }
 function drawInlineFilterBox(gr,r){
   if(!inlineFilterActive())return;

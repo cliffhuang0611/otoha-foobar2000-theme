@@ -123,32 +123,33 @@ function drawOverlays(gr){
     tL(gr,'Rename playlist',FONT.sect,COL.text,rx0+28,ry0+22,rw-56,26);
     var ix=rx0+28, iyf=ry0+64, iw=rw-56, ih=46;
     gr.FillRoundRect(ix,iyf,iw,ih,6,6,RGB(62,62,62));
-    var txt=renameEdit.text,ed=renameEdit,fs=FONT.pl,tx=ix+14,tw=iw-28;
-    ed.cursor=Math.max(0,Math.min(ed.cursor,txt.length));
-    ed.anchor=Math.max(0,Math.min(ed.anchor,txt.length));
-    var start=Math.min(ed.viewStart||0,ed.cursor);
-    while(start<ed.cursor && gr.CalcTextWidth(txt.slice(start,ed.cursor),fs)>tw-8)start++;
-    while(start>0 && gr.CalcTextWidth(txt.slice(start-1,ed.cursor),fs)<tw-8)start--;
+    var ed=renameEdit,fs=FONT.pl,tx=ix+14,tw=iw-28;
+    ed.cursor=Math.max(0,Math.min(ed.cursor,ed.text.length));
+    ed.anchor=Math.max(0,Math.min(ed.anchor,ed.text.length));
+    var shownAs=imeView(ed.text,ed.cursor,ed.anchor),txt=shownAs.text,cursor=shownAs.cursor;
+    var start=glyphSnap(txt,Math.min(ed.viewStart||0,cursor));
+    while(start<cursor && gr.CalcTextWidth(txt.slice(start,cursor),fs)>tw-8)start=glyphRight(txt,start);
+    while(start>0 && gr.CalcTextWidth(txt.slice(glyphLeft(txt,start),cursor),fs)<tw-8)start=glyphLeft(txt,start);
     ed.viewStart=start;
     var edges=[0],end=start;
-    for(var ri=start;ri<txt.length;ri++){
-      var measured=gr.CalcTextWidth(txt.slice(start,ri+1),fs);
+    while(end<txt.length){
+      var stop=glyphRight(txt,end),measured=gr.CalcTextWidth(txt.slice(start,stop),fs);
       if(measured>tw-5)break;
-      edges.push(measured);end=ri+1;
+      for(var ri=end+1;ri<stop;ri++)edges.push(edges[end-start]);   // inside one character: same edge
+      edges.push(measured);end=stop;
     }
     ed.hit={x:tx,start:start,edges:edges};
     var selected=renameSelection();
-    if(selected[1]>start && selected[0]<end){
+    if(!shownAs.composing && selected[1]>start && selected[0]<end){
       var sa=Math.max(start,selected[0]),sb=Math.min(end,selected[1]);
       var sx=gr.CalcTextWidth(txt.slice(start,sa),fs),ex=gr.CalcTextWidth(txt.slice(start,sb),fs);
       gr.FillSolidRect(tx+sx,iyf+9,Math.max(1,ex-sx),ih-18,RGBA(72,132,196,175));
     }
     tL(gr,txt.slice(start,end),fs,COL.text,tx,iyf,tw,ih);
-    if(caretOn){
-      var cxr=tx+gr.CalcTextWidth(txt.slice(start,ed.cursor),fs);
-      gr.FillSolidRect(cxr,iyf+Math.round((ih-20)/2),2,20,COL.text);
-    }
-    var canSave=renameEdit.text.replace(/^\s+|\s+$/g,'').length>0;
+    var cxr=tx+gr.CalcTextWidth(txt.slice(start,cursor),fs),caretY=iyf+Math.round((ih-20)/2);
+    if(caretOn)gr.FillSolidRect(cxr,caretY,2,20,COL.text);
+    imePlace(shownAs.composing?tx+drawComposition(gr,txt,shownAs,start,end,fs,tx,caretY+22):cxr,iyf+ih);
+    var canSave=txt.replace(/^\s+|\s+$/g,'').length>0;
     var bw=118, bh=40, by=ry0+rhh-bh-22, dx=rx0+rw-28-bw, ccx=dx-14-bw;
     RENAME_HB={
       panel:{x0:rx0,y0:ry0,x1:rx0+rw,y1:ry0+rhh},
