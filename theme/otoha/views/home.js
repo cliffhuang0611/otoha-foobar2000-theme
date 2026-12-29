@@ -21,7 +21,8 @@ function drawHomeViewToggle(gr,r){
   if(y+HOME_ART_HEADER_H>r.y+r.h)return;
   var left=r.x+M.cpad,label='Artists in your library';
   var right=r.x+r.w-M.cpad-(W<1180&&!compactQueueOpen?48:0);
-  var titleW=Math.max(16,Math.min(gr.CalcTextWidth(label,FONT.sect2),right-left-80));
+  // GDI draws slightly wider than CalcTextWidth reports; without slack the label is ellipsized
+  var titleW=Math.max(16,Math.min(Math.ceil(gr.CalcTextWidth(label,FONT.sect2))+10,right-left-80));
   // Cover fractional image edges too: GDI blits can leave a one-pixel seam
   // above a fill whose coordinates round differently from the scrolling cards.
   var fillX=Math.floor(r.x),fillY=Math.floor(y)-1;

@@ -57,7 +57,7 @@ function rememberArtistQueueOrder(handles){
   var order=artistQueueOrder().concat(handles),active=plman.ActivePlaylist;
   var pl=plman.FindOrCreatePlaylist(ARTIST_QUEUE_ORDER,true);
   try{plman.ClearPlaylist(pl);plman.InsertPlaylistItems(pl,0,songList(order),false);invalidateItems();}
-  finally{plman.ActivePlaylist=active;}
+  finally{restoreActivePlaylist(active);}
 }
 function clearArtistQueueOrder(){
   var pl=playlistOfName(ARTIST_QUEUE_ORDER);
@@ -84,7 +84,7 @@ function snapshotPlayOrder(){
     var old=getItems(pl),same=old.Count===handles.length;
     for(var j=0;same&&j<handles.length;j++)same=queueHandlesEqual(old[j],handles[j]);
     if(!same){plman.ClearPlaylist(pl);plman.InsertPlaylistItems(pl,0,songList(handles),false);invalidateItems();}
-  }finally{plman.ActivePlaylist=active;upNextMutation--;}
+  }finally{restoreActivePlaylist(active);upNextMutation--;}
   if(src.pl>=0&&src.index>=0&&!src.manual.length&&upNextStopState===null)snapshotMemo={items:getItems(src.pl),saved:getItems(pl)};
   return {name:STOPPED_ORDER,current:index,path:handles[index].Path,sub:handles[index].SubSong};
 }
@@ -112,7 +112,7 @@ function stopPlaybackRetainingQueue(){
     plman.ClearPlaylist(pl);plman.InsertPlaylistItems(pl,0,songList(handles),false);
     clearShuffleHandoff();plman.FlushPlaybackQueue();restoreUpNextStop();
     stoppedPlayback=STOPPED_ORDER;stoppedIndex=currentIndex;playOrderPreview=null;invalidateItems();persistQueueState();fb.Stop();
-  }finally{plman.ActivePlaylist=active;upNextMutation--;}
+  }finally{restoreActivePlaylist(active);upNextMutation--;}
   repaintAll();
 }
 function playOrPauseRetainingQueue(){
@@ -201,6 +201,8 @@ function queueShuffleHandoff(pl,item){
   try{plman.AddPlaylistItemToPlaybackQueue(pl,item);}catch(e){shuffleHandoff=null;throw e;}
   persistQueueState();
 }
+// No playlist is active after the open one is deleted, and foobar throws if asked to go back to "none".
+function restoreActivePlaylist(i){ if(i>=0 && i<plman.PlaylistCount) plman.ActivePlaylist=i; }
 function isHiddenPl(nm){ return nm===ROUTE || nm===SHUF || nm===QUEUE_ORDER || nm===QUEUE_ORDER_ALT || nm===STOPPED_ORDER || nm===ARTIST_QUEUE_ORDER; }
 function playlistOfName(nm){ for(var i=0;i<plman.PlaylistCount;i++) if(plman.GetPlaylistName(i)===nm) return i; return -1; }
 function handleArray(pi){ var it=getItems(pi), a=[]; if(it){ for(var i=0;i<it.Count;i++) a.push(it[i]); } return a; }
@@ -220,7 +222,7 @@ function playShuffled(pi,startHandle,name,preservePos){   // build hidden shuffl
   plman.InsertPlaylistItems(pl,0,hl,false);
   var savedActive=plman.ActivePlaylist, wasActive=(fb.IsPlaying||fb.IsPaused), pos=fb.PlaybackTime;
   plman.ExecutePlaylistDefaultAction(pl,0);
-  try{ plman.ActivePlaylist=savedActive; }catch(e){}   // keep the user's viewed playlist, not the hidden one
+  restoreActivePlaylist(savedActive);   // keep the user's viewed playlist, not the hidden one
   if(preservePos && wasActive && pos>0){ try{ fb.PlaybackTime=pos; }catch(e){} }
   lastShufIdx=0;invalidateItems();persistQueueState();
 }
@@ -237,7 +239,7 @@ function shuffleEnterFromCurrent(){   // shuffle ON mid-playback: reshuffle the 
   shufSrcName=name===QUEUE_ORDER||name===QUEUE_ORDER_ALT?queueOrderSource:name;
   var pl=plman.FindOrCreatePlaylist(SHUF,true),savedActive=plman.ActivePlaylist;
   try{plman.ClearPlaylist(pl);plman.InsertPlaylistItems(pl,0,songList(arr),false);}
-  finally{plman.ActivePlaylist=savedActive;}
+  finally{restoreActivePlaylist(savedActive);}
   invalidateItems();lastShufIdx=-1;
   queueShuffleHandoff(pl,arr.length>1?1:(pbRepeat===1?0:-1));
 }

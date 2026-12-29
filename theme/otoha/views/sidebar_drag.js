@@ -123,7 +123,7 @@ function finishSidebarPlaylistDrag(x,y){
     if(plman.MovePlaylist(d.from,to)===false)throw new Error('Playlist movement was rejected.');
     syncPlaylistReferences();
     var nextActive=remapMovedPlaylistIndex(active,d.from,to);
-    if(plman.ActivePlaylist!==nextActive)plman.ActivePlaylist=nextActive;
+    if(plman.ActivePlaylist!==nextActive)restoreActivePlaylist(nextActive);
     firstRow=scroll;firstRowT=scrollTarget;clearTrackSelection();invalidateItems();persistQueueState();
   }catch(e){playlistChangeHint=null;fb.ShowPopupMessage('Could not reorder playlists: '+String(e),'Otoha');}
   repaintAll();return true;

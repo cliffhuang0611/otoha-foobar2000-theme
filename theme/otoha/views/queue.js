@@ -129,7 +129,7 @@ function installPlayOrder(entries,currentIndex,playIndex){
       else{upNextStopState=!!fb.StopAfterCurrent;fb.StopAfterCurrent=true;}
     }else queueShuffleHandoff(target,0);
     queueViewportCache=null;persistQueueState();
-  }finally{plman.ActivePlaylist=active;upNextMutation--;}
+  }finally{restoreActivePlaylist(active);upNextMutation--;}
 }
 function upNextEqual(a,b){
   if(a.length!==b.length)return false;
@@ -195,7 +195,7 @@ function installUpNextPlan(handles,playNow){
     else if(wasStopped){stoppedPlayback=name;stoppedIndex=0;}
     else queueShuffleHandoff(target,start);
     persistQueueState();
-  }finally{plman.ActivePlaylist=active;upNextMutation--;}
+  }finally{restoreActivePlaylist(active);upNextMutation--;}
 }
 function playUpNextRow(row){
   var entries=playOrderEntries();

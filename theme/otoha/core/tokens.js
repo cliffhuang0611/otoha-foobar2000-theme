@@ -55,7 +55,7 @@ var GLYPH = {
   search:chr(0xE721), home:chr(0xE80F), add:chr(0xE710), more:chr(0xE712), clock:chr(0xE823),
   back:chr(0xE72B), forward:chr(0xE72A), microphone:chr(0xE720)
 };
-var CH_DOT=chr(0xB7), CH_BULL=chr(0x2022);
+var CH_DOT=chr(0xB7), CH_BULL=chr(0x2022), CH_UP=chr(0x25B2), CH_DOWN=chr(0x25BC);   // never as literals: JSplitter reads these files as ANSI
 
 /* ------------------------- DrawText flags ------------------------- */
 var DT_L = 0x4|0x20|0x800|0x8000;        // left + vcenter + singleline + noprefix + end-ellipsis

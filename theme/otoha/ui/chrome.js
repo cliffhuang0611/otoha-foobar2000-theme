@@ -209,8 +209,8 @@ function drawOverlays(gr){
         tL(gr,d.label,FONT.pl,COL.text,sx+16,dy,dw-28,ih);
         CTX_HB.push({x0:sx,y0:dy,x1:sx+dw,y1:dy+ih,act:d.act,menu:'sub'});
       }
-      if(menu.subFirst>0) tC(gr,'▲',FONT.plSub,COL.text2,sx,sy,dw,12);
-      if(menu.subFirst+page<dests.length) tC(gr,'▼',FONT.plSub,COL.text2,sx,sy+sh-14,dw,12);
+      if(menu.subFirst>0) tC(gr,CH_UP,FONT.plSub,COL.text2,sx,sy,dw,12);
+      if(menu.subFirst+page<dests.length) tC(gr,CH_DOWN,FONT.plSub,COL.text2,sx,sy+sh-14,dw,12);
     }
   }
   if(confirmDel){

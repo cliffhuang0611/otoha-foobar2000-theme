@@ -183,7 +183,7 @@ class Host {
     };
     const removeSel = i => { const p = P()[i], map = [], keep = []; p.items.forEach((h, k) => { if (p.sel.has(k)) map.push(-1); else { map.push(keep.length); keep.push(h); } }); p.items = keep; p.sel.clear(); this.itemsChanged(i, k => map[k], 'on_playlist_items_removed'); };
     const plman = {
-      get PlaylistCount() { return host.playlists.length; }, get ActivePlaylist() { return host.active; }, set ActivePlaylist(v) { if (v !== host.active) { host.active = v; host.fire('on_playlist_switch'); } },
+      get PlaylistCount() { return host.playlists.length; }, get ActivePlaylist() { return host.active; }, set ActivePlaylist(v) { if (!(v >= 0 && v < host.playlists.length)) throw new Error('put_ActivePlaylist failed: Index is out of bounds'); if (v !== host.active) { host.active = v; host.fire('on_playlist_switch'); } },
       get PlaybackOrder() { return host.order; }, set PlaybackOrder(v) { host.order = v; },
       GetPlaylistName: i => P()[i] ? P()[i].name : '', PlaylistItemCount: i => P()[i] ? P()[i].items.length : 0, GetPlaylistItems: i => this.list(P()[i] ? P()[i].items : []),
       IsPlaylistLocked: i => !!(P()[i] || {}).locked, IsAutoPlaylist: i => !!(P()[i] || {}).auto, GetPlaylistLockedActions: () => [],
