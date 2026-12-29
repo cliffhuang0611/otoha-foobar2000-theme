@@ -56,7 +56,8 @@ No Verdant installation, window-management component, extra fonts, or JavaScript
    Back up that folder before changing an existing setup.
 4. Copy the component folders from the extracted ZIP’s **`profile/user-components-x64/`** into
    `<profile>\user-components-x64\`.
-   Keep any existing installations of Columns UI or JSplitter rather than replacing them.
+   Keep an existing Columns UI, and an existing JSplitter if it is 3.9.8 or later. Replace an older
+   JSplitter folder with the bundled one, which Chinese and Japanese input needs.
 5. Copy **the contents of the extracted ZIP’s `profile/otoha/`** into `<profile>\otoha\`.
 6. Start foobar2000 and select **Columns UI** when asked. If needed, select it under
    Preferences → Display and restart.
@@ -85,6 +86,9 @@ Download and extract the latest release ZIP. Close foobar2000 and back up `<prof
 then replace its contents with the ZIP’s **`profile/otoha/`** files. Keep your existing layout,
 panel properties, and profile configuration.
 Start foobar2000 again. No component reinstall or layout import is needed for ordinary script updates.
+
+**Updating to 1.4.0 from an earlier version:** also replace `<profile>\user-components-x64\foo_uie_jsplitter\`
+with the ZIP’s copy while foobar2000 is closed. Chinese and Japanese input needs it.
 
 ### Switching from an earlier Verdant-based setup
 
@@ -341,7 +345,7 @@ Otoha installs independently; a Verdant installation is not required.
   while enabled. There are no timed stops or extra scheduler components.
 - ReplayGain status is a **hover tooltip** instead of a permanent heading line. It reports tagged
   tracks and remaining unscanned tracks, rather than live scanner progress. Tiny progress values
-  use safe drawing geometry for JSplitter 3.8.12.
+  use safe drawing geometry for JSplitter.
 
 ### Keyboard shortcuts
 
@@ -378,16 +382,15 @@ See [keyboard reference](theme/otoha/KEYBOARD_SHORTCUTS.txt) for additional deta
 ### Compatibility and known limitations
 
 - Otoha runs on **foobar2000 v2 (64-bit), Columns UI, and JSplitter 3.8.12 or later**.
-  JSplitter 3.8.12 is the bundled version.
+  JSplitter 3.9.17 is the bundled version.
   Native file operations and conversion options depend on installed foobar2000 components.
 - Remove conflicting foobar2000 hotkeys if they intercept panel keys, particularly the native
   Ctrl+F Search assignment. Bind Ctrl+R to your preferred native rescan command yourself.
 - Panel keyboard focus at startup is host-dependent; click the theme panel if shortcuts are not received.
   Optional `Otoha: …` menu commands register only when the host supports that API; assigning
   application-wide shortcuts is manual.
-- Chinese and Japanese input: with **JSplitter 3.9.8 or later**, which is not bundled, Search, the
-  Ctrl+F filter and Rename show IME text underlined while you
-  compose it and tell Windows where to open the candidate list. With 3.8.12, confirmed text is
+- Chinese and Japanese input: with **JSplitter 3.9.8 or later**, Search, the Ctrl+F filter and Rename
+  show IME text underlined while you compose it and tell Windows where to open the candidate list. With 3.8.12, confirmed text is
   still inserted, but the IME's own window may open near the primary monitor's top-left corner.
 - Mouse Back/Forward buttons are not remapped by this theme. No AutoHotkey helper is included.
 

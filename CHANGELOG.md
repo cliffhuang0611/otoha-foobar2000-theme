@@ -2,9 +2,11 @@
 
 ## 1.4.0
 
+- Show Chinese and Japanese IME text inside Search, the Ctrl+F filter, and Rename while it is being composed, underlined until confirmed, with the candidate list beside the field. Requires JSplitter 3.9.8 or later; older versions behave as before.
+- Leave the field and its selection unchanged when a composition is cancelled, and keep unconfirmed text when Save is clicked in Rename.
 - Treat rare kanji, emoji, and combined characters as one character for the caret, Backspace, Delete, and mouse clicks.
 - Stop typing in fullscreen from changing a hidden Search.
-- Prepare Search, the Ctrl+F filter, and Rename for Chinese and Japanese IME input: text being composed is shown in the field, the candidate list opens beside it, and cancelling restores the field. This needs JSplitter 3.9.8 or later. The bundled 3.8.12 inserts confirmed text as before.
+- Bundle JSplitter 3.9.17. The installer updates a JSplitter older than 3.9.8.
 
 ## 1.3.1
 
