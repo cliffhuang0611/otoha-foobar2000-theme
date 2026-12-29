@@ -50,7 +50,7 @@ var SHUF='__otoha_shuffle__',QUEUE_ORDER='__otoha_queue__',QUEUE_ORDER_ALT='__ot
 var shuffleHandoff=null;
 var upNextMutation=0,upNextStopState=null,stoppedPlayback='',stoppedIndex=0,playOrderPreview=null;
 var STOPPED_ORDER='__otoha_stopped__';
-var retainedOrderTimer=null;
+var retainedOrderTimer=null,snapshotMemo=null;
 var ARTIST_QUEUE_ORDER='__otoha_artist_queue_order__';
 function artistQueueOrder(){var pl=playlistOfName(ARTIST_QUEUE_ORDER);return pl>=0?handleArray(pl):[];}
 function rememberArtistQueueOrder(handles){
@@ -66,6 +66,15 @@ function clearArtistQueueOrder(){
 function stoppedTrack(){var pl=playlistOfName(stoppedPlayback);var items=pl>=0?getItems(pl):null;return items&&stoppedIndex<items.Count?items[stoppedIndex]:null;}
 function snapshotPlayOrder(){
   if(!(fb.IsPlaying||fb.IsPaused)||upNextMutation)return null;
+  // Most track changes only advance through an unchanged list. getItems() hands back the same
+  // object until something edits a playlist, so identity proves the saved copy is still current.
+  var src=playOrderSource(),saved=playlistOfName(STOPPED_ORDER),memo=snapshotMemo;
+  if(memo&&src.items&&src.index>=0&&!src.manual.length&&upNextStopState===null&&saved>=0
+     &&memo.items===src.items&&memo.saved===getItems(saved)){
+    var now=getHandles(src.pl)[src.index];
+    if(now)return {name:STOPPED_ORDER,current:src.index,path:now.Path,sub:now.SubSong};
+  }
+  snapshotMemo=null;
   var entries=playOrderEntries(),handles=[],index=-1;
   for(var i=0;i<entries.length;i++){handles.push(entries[i].handle);if(entries[i].current)index=i;}
   if(index<0||!handles.length)return null;
@@ -76,6 +85,7 @@ function snapshotPlayOrder(){
     for(var j=0;same&&j<handles.length;j++)same=queueHandlesEqual(old[j],handles[j]);
     if(!same){plman.ClearPlaylist(pl);plman.InsertPlaylistItems(pl,0,songList(handles),false);invalidateItems();}
   }finally{plman.ActivePlaylist=active;upNextMutation--;}
+  if(src.pl>=0&&src.index>=0&&!src.manual.length&&upNextStopState===null)snapshotMemo={items:getItems(src.pl),saved:getItems(pl)};
   return {name:STOPPED_ORDER,current:index,path:handles[index].Path,sub:handles[index].SubSong};
 }
 function restoreRetainedPlayOrder(resume){
@@ -194,7 +204,7 @@ function queueShuffleHandoff(pl,item){
 function isHiddenPl(nm){ return nm===ROUTE || nm===SHUF || nm===QUEUE_ORDER || nm===QUEUE_ORDER_ALT || nm===STOPPED_ORDER || nm===ARTIST_QUEUE_ORDER; }
 function playlistOfName(nm){ for(var i=0;i<plman.PlaylistCount;i++) if(plman.GetPlaylistName(i)===nm) return i; return -1; }
 function handleArray(pi){ var it=getItems(pi), a=[]; if(it){ for(var i=0;i<it.Count;i++) a.push(it[i]); } return a; }
-function sameHandle(a,b){ return !!(a&&b&&a.Path===b.Path); }
+function sameHandle(a,b){ return !!(a&&b&&a.Path===b.Path&&a.SubSong===b.SubSong); }
 function indexOfHandle(arr,h){ if(!h) return -1; for(var i=0;i<arr.length;i++) if(sameHandle(arr[i],h)) return i; return -1; }
 function shuffleArr(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 function playShuffled(pi,startHandle,name,preservePos){   // build hidden shuffled copy of pi (start first) and play it

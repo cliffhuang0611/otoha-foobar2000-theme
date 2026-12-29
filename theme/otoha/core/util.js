@@ -14,6 +14,8 @@ function clampPx(v,max){ return v<0?0:(v>max?max:v); }
 function hitIdx(list,x,y){ for(var i=0;i<list.length;i++) if(inRect(x,y,list[i])) return i; return -1; }
 function hit(list,x,y){ var i=hitIdx(list,x,y); return i<0?null:list[i]; }
 function labelOf(list,v,dflt){ for(var i=0;i<list.length;i++) if(list[i][1]===v) return list[i][0]; return dflt; }
+// One audio file can hold many tracks (CUE sheets, embedded chapters): a path alone is not a track.
+function handleKey(h){ return h?h.Path+'|'+h.SubSong:''; }
 function playingLoc(){ return plman.GetPlayingItemLocation?plman.GetPlayingItemLocation():null; }
 
 function fmtNum(n){ n=String(n); var out='', c=0; for(var i=n.length-1;i>=0;i--){ out=n.charAt(i)+out; if(++c%3===0 && i>0) out=','+out; } return out; }

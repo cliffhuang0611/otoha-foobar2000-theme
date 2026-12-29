@@ -83,7 +83,7 @@ function drawSongs(gr,r){
     var vy0=Math.max(ry,rowsTop), vy1=Math.min(ry+gh,cropY);   // visible band: rows scrolled
     if(vy1<=vy0) continue;                                     // under the sticky header don't take the mouse
     if(row.k==='t'){
-      var t=row.t, isPlaying=!!(NP && t.h && t.h.Path===NP.Path);
+      var t=row.t, isPlaying=sameHandle(t.h,NP);
       var isHover=hv(lx-8,vy0,rx+8,vy1);
       if(isTrackSelected({songs:true,ti:row.ti})) gr.FillRoundRect(lx-8,ry,rx-lx+16,gh,4,4,COL.rowActive);
       else if(isHover) gr.FillRoundRect(lx-8,ry,rx-lx+16,gh,4,4,COL.rowHover);

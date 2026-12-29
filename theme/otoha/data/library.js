@@ -54,14 +54,15 @@ var artistList=null, artistTracksMap=null, artistCandCache={};
 function getArtistList(){
   if(artistList) return artistList;
   var lib=libItems();
-  var out=[]; artistTracksMap={};
+  var out=[]; artistTracksMap=Object.create(null);
   if(lib && lib.Count){
-    var names=libTF('artistName'), seen={};
+    // "ABBA" and "Abba" are one artist; the first spelling in the library names the entry
+    var names=libTF('artistName'), seen=Object.create(null);
     for(var i=0;i<names.length;i++){
       var nm=names[i]; if(!nm) continue;
-      if(!artistTracksMap[nm]) artistTracksMap[nm]=[];
-      artistTracksMap[nm].push(lib[i]);
-      if(!seen[nm]){ seen[nm]=1; out.push({name:nm, handle:lib[i]}); }
+      var ak=nm.toLowerCase();
+      if(!seen[ak]){ seen[ak]=nm; artistTracksMap[nm]=[]; out.push({name:nm, handle:lib[i]}); }
+      artistTracksMap[seen[ak]].push(lib[i]);
     }
     out.sort(function(a,b){ var an=a.name.toLowerCase(), bn=b.name.toLowerCase(); return an<bn?-1:(an>bn?1:0); });
   }
@@ -99,11 +100,11 @@ function loadArtist(name){
   if(!lib || !lib.Count) return;
   var arts=libTF('artistName'), albs=libTF('album'),
       titles=libTF('title'), lens=libTF('len'), yrs=libTF('year'), nums=libTF('trackno'), discs=libTF('discno');
-  var map={}, order=[];
+  var map=Object.create(null), order=[], want=String(name).toLowerCase();
   for(var i=0;i<arts.length;i++){
-    if(arts[i]!==name) continue;
-    var al=albs[i]||'Unknown Album';
-    if(!map[al]){ map[al]={album:al, handle:lib[i], year:yrs[i], tracks:[]}; order.push(al); }
+    if(String(arts[i]).toLowerCase()!==want) continue;
+    var title=albs[i]||'Unknown Album', al=title.toLowerCase();
+    if(!map[al]){ map[al]={album:title, handle:lib[i], year:yrs[i], tracks:[]}; order.push(al); }
     map[al].tracks.push({title:titles[i], dur:lens[i], handle:lib[i], trackNo:parseTagNumber(nums[i]), discNo:parseTagNumber(discs[i]), ordinal:i});
   }
   for(var j=0;j<order.length;j++){
@@ -147,7 +148,7 @@ function getSongsIdx(){
       // sort keys are lowercased once here instead of on every comparison inside cmpStr; a sort
       // does n*log(n) comparisons, so doing it per-comparison scales as badly as the sort itself
       out.push({h:lib[i], title:eT, artist:eR, aartist:eA,
-                album:eL, len:ln[i], artkey:ak[i], year:yr[i]||'', tn:parseTagNumber(tn[i]),dn:parseTagNumber(dn[i]),
+                album:eL, len:ln[i], artkey:ak[i], kG:String(ak[i]||'').toLowerCase(), year:yr[i]||'', tn:parseTagNumber(tn[i]),dn:parseTagNumber(dn[i]),
                 kT:eT.toLowerCase(), kR:eR.toLowerCase(), kA:eA.toLowerCase(), kL:eL.toLowerCase()});
     }
   }
@@ -183,15 +184,16 @@ function buildSongsRows(){
   else                 idx.sort(function(a,b){ return cmpK(a.kT,b.kT)||cmpK(a.kR,b.kR); });
   var curA=null, curAl=null, ref1=null, ref2=null, n=0, trH=(g==='none')?M.rowH:SG_TRH;
   var h1=(g==='both')?SG_H1B:SG_H1;
+  // group on the same lowercase keys the sort uses, or two spellings of one name would alternate
   for(i=0;i<idx.length;i++){
     var t=idx[i];
     if(g==='artist'){
-      if(t.aartist!==curA){ curA=t.aartist; n=0; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
+      if(t.kA!==curA){ curA=t.kA; n=0; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
     } else if(g==='album'){
-      if(t.artkey!==curAl){ curAl=t.artkey; n=0; ref1={k:'g1',kind:'album',label:t.album,sub:t.aartist+(t.year?(' '+CH_DOT+' '+t.year):''),h:h1,handle:t.h,seed:t.artkey,count:0,albums:0}; rows.push(ref1); }
+      if(t.kG!==curAl){ curAl=t.kG; n=0; ref1={k:'g1',kind:'album',label:t.album,sub:t.aartist+(t.year?(' '+CH_DOT+' '+t.year):''),h:h1,handle:t.h,seed:t.artkey,count:0,albums:0}; rows.push(ref1); }
     } else if(g==='both'){
-      if(t.aartist!==curA){ curA=t.aartist; curAl=null; ref2=null; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
-      if(t.artkey!==curAl){ curAl=t.artkey; n=0; ref2={k:'g2',kind:'album',label:t.album,sub:t.year||'',h:SG_H2,handle:t.h,seed:t.artkey,count:0}; rows.push(ref2); if(ref1) ref1.albums++; }
+      if(t.kA!==curA){ curA=t.kA; curAl=null; ref2=null; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
+      if(t.kG!==curAl){ curAl=t.kG; n=0; ref2={k:'g2',kind:'album',label:t.album,sub:t.year||'',h:SG_H2,handle:t.h,seed:t.artkey,count:0}; rows.push(ref2); if(ref1) ref1.albums++; }
     }
     n++; tracks.push(t);
     // one candidate per album for the artist header's avatar -- the first with art wins (rowCover)
@@ -233,8 +235,13 @@ function playSongsRow(ti){
   playHandleList(hs,ti);
 }
 
-var plCacheMap={}, plMetaMap={};
+var plCacheMap={}, plHandleMap={}, plMetaMap={};
 function getItems(pi){ if(!plCacheMap[pi]){ plCacheMap[pi]=plman.GetPlaylistItems(pi); } return plCacheMap[pi]; }
+// The same list as a plain array: indexing the native list crosses into foobar for every item.
+function getHandles(pi){
+  if(!plHandleMap[pi]){ var it=getItems(pi), a=[], n=it?it.Count:0; for(var i=0;i<n;i++) a.push(it[i]); plHandleMap[pi]=a; }
+  return plHandleMap[pi];
+}
 function getMeta(pi){
   if(!plMetaMap[pi]){
     var list=getItems(pi), secs=TF.lensec.EvalWithMetadbs(list), tot=0;
@@ -267,7 +274,7 @@ function metaReady(pi){ return !!plMetaMap[pi]; }
 
 // jobs={} cancels any build in flight: jobStep finds no entry for its key and simply stops, so a
 // job that started against the old data can never publish it
-function invalidateItems(){ queueViewportCache=null;plFilteredCache=null; plCacheMap={}; plMetaMap={}; plCoverCache={}; coverPickCache={}; mosaicCache={}; warmed={}; plOrderMap={}; plNameCache={}; plCountCache={}; plCardCache={}; qMetaCache={}; visPlCache=null; warmJob=null; jobs={}; gates={}; rowGate={}; shelfHandles=null; }
+function invalidateItems(){ queueViewportCache=null;plFilteredCache=null; plCacheMap={}; plHandleMap={}; plMetaMap={}; plCoverCache={}; coverPickCache={}; mosaicCache={}; warmed={}; plOrderMap={}; plNameCache={}; plCountCache={}; plCardCache={}; qMetaCache={}; visPlCache=null; warmJob=null; jobs={}; gates={}; rowGate={}; shelfHandles=null; }
 
 /* ---- Playlist view sort: only reorders how rows are DISPLAYED. Native item indices (playback,
    row menu, drag targets) are untouched, so order[displayRow] maps to the real item index. */

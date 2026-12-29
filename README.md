@@ -366,7 +366,7 @@ These shortcuts work when Otoha has keyboard focus, unless a foobar2000 shortcut
 | Alt+Left / Alt+Right | Navigate page history |
 | Ctrl+L | Open global Search |
 | Ctrl+F | Filter the current playlist/All Songs, or open Search |
-| Escape | Close a menu/filter, return from Search, or clear track selection |
+| Escape | Close a menu, prompt or filter; leave fullscreen; return from Search; or clear track selection |
 | F5 | Refresh cached view data; does not rescan folders or reload scripts |
 | Ctrl+F5 | Reload JSplitter scripts |
 | Ctrl+R | Reserved for a native library rescan hotkey that you assign in foobar2000 |
@@ -428,7 +428,7 @@ Click an image to view it at full resolution.
 - **Expanded lyrics** — show lyrics in the main panel with Queue alongside, using the microphone
   toggle. Navigation history restores your previous page and scroll position.
 - **Fullscreen mode** — big now-playing art, rolling lyrics, or an FFT audio visualizer fed from
-  real PCM. Four visualizer styles, with the same playback, volume, and output controls as normal view.
+  real PCM. Two visualizer styles, bars and a radial ring, with the same playback, volume, and output controls as normal view.
 - **Normalize volume** — one button that levels your whole library so you stop reaching for the
   volume knob between albums. [How it works ↓](#normalize-volume)
 - **Shuffle that tells the truth** — shuffle plays from a hidden shuffled copy of the playlist, so
@@ -456,13 +456,14 @@ Right-click an empty area outside the playlist view → **Panel properties** (th
 |---|---|---|
 | `Display: UI scale (0 = auto)` | `0` | Scales every font and the title bar. `0` follows your display scaling; set `1.0` for a compact look, higher for a large or 4K screen. |
 | `Sidebar: width` | `190` | Preferred sidebar width in pixels; updated when you drag its right-hand gap and constrained by window size. |
+| `Queue: large width` / `Queue: compact width` | `340` / `240` | Queue/Lyrics pane width for large and compact windows; updated when you drag its divider. Double-click the divider to reset. |
 | `Home: view (grid \| list)` | `grid` | Artist display mode; updated by the buttons beside Artists in your library. Playlists always remain cards. |
 | `Scrolling: wheel step (px)` | `180` | How far one wheel notch scrolls the lists. |
 
 Manual property edits take effect on panel reload (**Ctrl+F5** or JSplitter → **Reload**).
 Dragging the sidebar or using the artist display buttons applies and saves those settings immediately.
-Queue width and the default sidebar width remain in
-[`theme/otoha/core/tokens.js`](theme/otoha/core/tokens.js).
+Dragging the Queue divider saves its width too, separately for large and compact windows.
+The default sidebar width is in [`theme/otoha/core/tokens.js`](theme/otoha/core/tokens.js).
 
 Theme colors are centralized as hex values in `THEME_COLORS` in
 [`theme/otoha/core/palette.js`](theme/otoha/core/palette.js). Role names stay the same when
@@ -551,6 +552,7 @@ theme/otoha/        the theme — copied verbatim into <profile>\otoha\
   app.js              panel state, layout, paint dispatch, input, foobar callbacks
 components/           the two foobar components, bundled for the installer
 dist-config/          Otoha layout and installer component snapshots
+tests/                behaviour, regression and paint tests (not shipped)
 tools/
   deploy.ps1          dev sync into the foobar profile ( -Watch to auto-sync )
   install.ps1/.bat    optional installer; manual setup is described above
@@ -572,6 +574,15 @@ setx OTOHA_PROFILE D:\foobar2000\profile     # once, so deploy knows where to pu
 
 `deploy.ps1` auto-detects a standard install; for a portable one, set `OTOHA_PROFILE` as above or
 pass `-FoobarProfile`.
+
+Run the tests with Node 20 or later; they need no packages and no foobar2000:
+
+```powershell
+node --test tests/regressions.test.js tests/features.test.js tests/paint.test.js
+```
+
+They run the whole theme against a simulated foobar2000 (`tests/host.js`), so they check behaviour and
+drawing geometry, not how it looks. Check visual changes in foobar2000 itself.
 
 Then reload the panel (right-click → Reload). `console.log` goes to foobar's console (View → Console).
 Deploy copies the same folder to the same place the installer does, so there's no separate build and

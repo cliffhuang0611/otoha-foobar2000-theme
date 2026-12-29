@@ -265,8 +265,11 @@ function commitRename(){ if(!renameEdit) return; var t=renameEdit.text.replace(/
 function cancelRename(){ renameEdit=null; applyKeyMode(); repaintAll(); }
 function doDeletePlaylist(pl){
   var wasShown=(view==='playlist' && pl===plman.ActivePlaylist);
+  var count=plman.PlaylistCount;
+  confirmDel=null; playlistChangeHint={removed:pl};
   try{ plman.RemovePlaylist(pl); }catch(e){}
-  confirmDel=null; invalidateItems();
+  if(plman.PlaylistCount<count) syncPlaylistReferences(); else playlistChangeHint=null;
+  invalidateItems();
   if(wasShown || plman.PlaylistCount===0) view='home';   // don't strand the view on a deleted list
   repaintAll();
 }

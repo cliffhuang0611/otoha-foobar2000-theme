@@ -6,7 +6,7 @@
    art off the paint thread; arrival caches it and repaints (coalesced). warmArt() pre-requests. */
 var artCache={}, albKeyCache={}, thumbCache={}, artPending={}, artRepaintPending=false;
 
-function albKey(h){ if(!h) return ''; var p=h.Path; if(albKeyCache.hasOwnProperty(p)) return albKeyCache[p]; var k=TF.albkey.EvalWithMetadb(h); albKeyCache[p]=k; return k; }
+function albKey(h){ if(!h) return ''; var p=handleKey(h); if(albKeyCache.hasOwnProperty(p)) return albKeyCache[p]; var k=TF.albkey.EvalWithMetadb(h); albKeyCache[p]=k; return k; }
 /* Art arrival used to trigger a full repaintAll every 60ms. With cold caches a full paint costs
    30-90ms, so one queued every 60ms leaves the single script thread with nothing spare -- the app
    drew its content and then sat unresponsive until the art finished. Two changes: repaint only

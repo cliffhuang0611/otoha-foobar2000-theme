@@ -111,19 +111,21 @@ function parseLyrics(text){
   // Embedded USLT/SYLT tags and external LRC text share this parser.
   var raw=String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/),lines=[],synced=false,untimed=false;
   var reAll=/\[(\d+):(\d+(?:[.:]\d+)?)\]/g, offset=0,i,j,m;
+  // [offset:+n] applies to the whole file wherever it sits, and + means lyrics appear SOONER
   for(i=0;i<raw.length;i++){
     var line=raw[i],om=/^\s*\[offset:([+-]?\d+)\]\s*$/i.exec(line);
     if(om){ offset=parseInt(om[1],10)||0; continue; }
     var times=[]; reAll.lastIndex=0;
     while((m=reAll.exec(line))!==null){
-      var seconds=parseInt(m[1],10)*60+parseFloat(m[2].replace(':','.'))+offset/1000;
-      times.push(Math.max(0,seconds));
+      var seconds=parseInt(m[1],10)*60+parseFloat(m[2].replace(':','.'));
+      times.push(seconds);
     }
     var txt=line.replace(reAll,'').trim();
     if(/^\s*\[[a-zA-Z#]+:/.test(txt)) continue;
     if(times.length){ synced=true; for(j=0;j<times.length;j++) lines.push({t:times[j],text:txt}); }
     else if(txt.length){untimed=true;lines.push({t:-1,text:txt});}
   }
+  if(offset)for(i=0;i<lines.length;i++)if(lines[i].t>=0)lines[i].t=Math.max(0,lines[i].t-offset/1000);
   var hasTiming=synced;
   if(synced&&!untimed){
     lines.sort(function(a,b){ return a.t-b.t; });
@@ -152,20 +154,25 @@ function embeddedLyrics(handle){
     return found.length?found[0]:null;
   }catch(e){ return null; }
 }
+/* The one place that decides which lyrics a track uses, so the pane and the editor always agree:
+   lyrics applied or saved this session, timed tags, sidecar .lrc, plain tags, then sidecar .txt. */
+function lyricsTextFor(h){
+  if(!h) return '';
+  var key=lyricTrackKey(h);
+  if(lyOnlineCache.hasOwnProperty(key)) return lyOnlineCache[key];
+  function usable(text){ return !!text && parseLyrics(text).lines.length>0; }
+  var base=h.Path.replace(/\.[^.\\\/]+$/,''), tagged=embeddedLyrics(h), side;
+  if(usable(tagged) && parseLyrics(tagged).hasTiming) return tagged;
+  if(usable(side=readFirst([base+'.lrc']))) return side;
+  if(usable(tagged)) return tagged;
+  return usable(side=readFirst([base+'.txt']))?side:'';
+}
 function loadLyrics(){
-  var key=NP?(NP.Path+'|'+NP.SubSong):null;
+  var key=lyricTrackKey(NP);
   if(key===lyricsFor) return;
   lyricsFor=key; lyrics='none'; lyScroll=0; lyTarget=0; lySnap=true; lyLay={lyr:null,w:-1};
   lyStScroll=0; lyStMax=0;
   if(!NP) return;
-  var base=NP.Path.replace(/\.[^.\\\/]+$/,'');
-  var sideLrc=readFirst([base+'.lrc']),tagged=embeddedLyrics(NP),sideTxt=null;
-  // Prefer synced embedded data, then synced sidecar .lrc, then plain embedded data,
-  // and finally sidecar .txt. External .lrc remains supported exactly as before.
-  var taggedParsed=tagged?parseLyrics(tagged):null;
-  if(taggedParsed && taggedParsed.hasTiming && taggedParsed.lines.length) lyrics=taggedParsed;
-  else if(sideLrc){ var parsed=parseLyrics(sideLrc); if(parsed.lines.length) lyrics=parsed; }
-  if(lyrics==='none' && taggedParsed && taggedParsed.lines.length) lyrics=taggedParsed;
-  if(lyrics==='none'){ sideTxt=readFirst([base+'.txt']); if(sideTxt){ var plain=parseLyrics(sideTxt); if(plain.lines.length) lyrics=plain; } }
-  if(lyrics==='none' && typeof lyOnlineCache!=='undefined' && lyOnlineCache[key])lyrics=parseLyrics(lyOnlineCache[key]);
+  var text=lyricsTextFor(NP), parsed=text?parseLyrics(text):null;
+  if(parsed && parsed.lines.length) lyrics=parsed;
 }
