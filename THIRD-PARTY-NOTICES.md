@@ -30,7 +30,7 @@ above.
 - **Licence:** not stated by the author. The component is distributed publicly by its author via the
   Hydrogenaudio forums, and is redistributed here **unmodified** purely so that Otoha installs in
   one step.
-- Includes **SpiderMonkey** (`mozjs-lur-153.dll`), the Mozilla JavaScript engine, licensed under the
+- Includes **SpiderMonkey** (`mozjs-lur-102.dll`), the Mozilla JavaScript engine, licensed under the
   **Mozilla Public License 2.0** — https://www.mozilla.org/MPL/2.0/
 
 If you are the author and would prefer this component not be redistributed here, please open an issue

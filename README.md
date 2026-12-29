@@ -378,15 +378,14 @@ See [keyboard reference](theme/otoha/KEYBOARD_SHORTCUTS.txt) for additional deta
 ### Compatibility and known limitations
 
 - Otoha runs on **foobar2000 v2 (64-bit), Columns UI, and JSplitter 3.8.12 or later**.
-  The bundled **JSplitter 4.4.9** needs Windows 10 or later; on older Windows use
-  [3.9.17](https://github.com/dima-lur/jsplitter/releases/tag/v3.9.17), which has the same features.
+  Chinese and Japanese input needs [JSplitter 3.9.17](https://github.com/dima-lur/jsplitter/releases/tag/v3.9.17) to work fully (see below).
   Native file operations and conversion options depend on installed foobar2000 components.
 - Remove conflicting foobar2000 hotkeys if they intercept panel keys, particularly the native
   Ctrl+F Search assignment. Bind Ctrl+R to your preferred native rescan command yourself.
 - Panel keyboard focus at startup is host-dependent; click the theme panel if shortcuts are not received.
   Optional `Otoha: …` menu commands register only when the host supports that API; assigning
   application-wide shortcuts is manual.
-- With **JSplitter 4.4.9 or 3.9.17**, Search, the Ctrl+F filter and Rename show IME text underlined while you
+- With **JSplitter 3.9.17**, Search, the Ctrl+F filter and Rename show IME text underlined while you
   compose it and tell Windows where to open the candidate list. With 3.8.12, confirmed text is
   still inserted, but the IME's own window may open near the primary monitor's top-left corner.
 - Mouse Back/Forward buttons are not remapped by this theme. No AutoHotkey helper is included.
