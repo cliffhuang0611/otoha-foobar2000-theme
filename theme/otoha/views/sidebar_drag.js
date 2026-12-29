@@ -43,14 +43,71 @@ function remapMovedPlaylistIndex(index,from,to){
   if(from>to&&index>=to&&index<from)return index+1;
   return index;
 }
-function remapSidebarPlaylistReferences(from,to){
-  function remap(i){return remapMovedPlaylistIndex(i,from,to);}
-  navPages.forEach(function(page){page.pl=remap(page.pl);if(page.view==='playlist')page.key='playlist:'+page.pl;});
-  if(shuffleHandoff)shuffleHandoff.pl=remap(shuffleHandoff.pl);
-  if(playOrderPreview)playOrderPreview.pl=remap(playOrderPreview.pl);
-  if(dupWatch)dupWatch.pl=remap(dupWatch.pl);
+/* foobar identifies playlists by position, so deleting, moving or inserting one shifts the rest.
+   Anything here that remembers a position has to follow. Otoha's own edits say exactly what moved
+   (playlistChangeHint); changes made elsewhere are worked out from the names before and after.
+   Whichever runs first, the direct call or on_playlists_changed, consumes the hint, so a change is
+   applied exactly once. */
+var playlistNames=null,playlistChangeHint=null;
+function readPlaylistNames(){var a=[];for(var i=0;i<plman.PlaylistCount;i++)a.push(plman.GetPlaylistName(i));return a;}
+// returns a function old index -> new index (-1 = gone), or null when nothing moved
+function playlistIndexMap(before,after){
+  var n=before.length,m=after.length,p=0,s=0;
+  while(p<n&&p<m&&before[p]===after[p])p++;
+  while(s<n-p&&s<m-p&&before[n-1-s]===after[m-1-s])s++;
+  if(p===n&&n<=m)return null;                        // unchanged, or only appended to
+  if(n===m){                                         // a rename keeps positions; a move permutes names
+    if(before.slice().sort().join('\u0001')!==after.slice().sort().join('\u0001'))return null;
+  }
+  return function(i){
+    if(i<p)return i;
+    if(i>=n-s)return i+m-n;
+    var name=before[i],at=after.indexOf(name,p);
+    return at>=p&&at<m-s?at:-1;
+  };
+}
+function remapPlaylistReferences(remap){
+  var kept=[],pos=-1,i,page,to;
+  for(i=0;i<navPages.length;i++){
+    page=navPages[i];to=page.pl>=0?remap(page.pl):page.pl;
+    if(page.view==='playlist'&&to<0)continue;        // its playlist is gone: nothing to go back to
+    page.pl=to;if(page.view==='playlist')page.key='playlist:'+to;
+    if(!kept.length||kept[kept.length-1].key!==page.key)kept.push(page);
+    if(i<=navPos)pos=kept.length-1;
+  }
+  navPages=kept;navPos=pos;
+  if(shuffleHandoff&&(shuffleHandoff.pl=remap(shuffleHandoff.pl))<0)dropOrphanedHandoff();
+  if(playOrderPreview&&(playOrderPreview.pl=remap(playOrderPreview.pl))<0)playOrderPreview=null;
+  if(dupWatch&&(dupWatch.pl=remap(dupWatch.pl))<0){if(dupWatch.timer)window.ClearTimeout(dupWatch.timer);dupWatch=null;}
+  if(dupPrompt&&(dupPrompt.pl=remap(dupPrompt.pl))<0)dupPrompt=null;
+  if(renameEdit&&(renameEdit.pl=remap(renameEdit.pl))<0)renameEdit=null;
+  if(confirmDel&&confirmDel.pl!==undefined&&(confirmDel.pl=remap(confirmDel.pl))<0)confirmDel=null;
+  if(ctxMenu&&(ctxMenu.kind==='pl'||ctxMenu.kind==='song')){ctxMenu=null;CTX_HB=[];}   // its targets are positions too
   if(navRevealPl>=0)navRevealPl=remap(navRevealPl);
-  if(filterScope.indexOf('pl:')===0)filterScope='pl:'+remap(Number(filterScope.slice(3)));
+  if(filterScope.indexOf('pl:')===0){
+    to=remap(Number(filterScope.slice(3)));
+    if(to>=0)filterScope='pl:'+to;else{filterOpen=false;filterQuery='';filterScope='';}
+  }
+  if(trackSel.context.indexOf('pl:')===0)clearTrackSelection();
+}
+/* The hand-off is Otoha's own bookmark in the native queue, not something the user queued. Once its
+   playlist is gone it would play as a stray track, so remove it and carry on in the current order. */
+function dropOrphanedHandoff(){
+  var h=shuffleHandoff.handle,q=plman.GetPlaybackQueueContents();shuffleHandoff=null;
+  for(var i=q.length-1;i>=0;i--)if(q[i].PlaylistIndex<0&&sameHandle(q[i].Handle,h)){
+    upNextMutation++;try{plman.RemoveItemFromPlaybackQueue(i);}finally{upNextMutation--;}
+    return;
+  }
+}
+function syncPlaylistReferences(){
+  var hint=playlistChangeHint,before=playlistNames,after=readPlaylistNames(),map=null;
+  playlistChangeHint=null;playlistNames=after;
+  if(hint)map=hint.removed!==undefined
+    ?function(i){return i===hint.removed?-1:i>hint.removed?i-1:i;}
+    :function(i){return remapMovedPlaylistIndex(i,hint.from,hint.to);};
+  else if(before)map=playlistIndexMap(before,after);
+  if(!map)return;
+  invalidateItems();remapPlaylistReferences(map);persistQueueState();
 }
 function finishSidebarPlaylistDrag(x,y){
   var d=sidebarPlaylistDrag,target=sidebarPlaylistInsertion(x,y),playlists=sidebarPlaylistViewport?sidebarPlaylistViewport.playlists.slice():[];
@@ -62,12 +119,13 @@ function finishSidebarPlaylistDrag(x,y){
   var to=sidebarPlaylistMoveTarget(playlists,d.from,target.index);if(to<0)return true;
   var active=plman.ActivePlaylist,scroll=firstRow,scrollTarget=firstRowT;
   try{
+    playlistChangeHint={from:d.from,to:to};
     if(plman.MovePlaylist(d.from,to)===false)throw new Error('Playlist movement was rejected.');
-    remapSidebarPlaylistReferences(d.from,to);
+    syncPlaylistReferences();
     var nextActive=remapMovedPlaylistIndex(active,d.from,to);
     if(plman.ActivePlaylist!==nextActive)plman.ActivePlaylist=nextActive;
     firstRow=scroll;firstRowT=scrollTarget;clearTrackSelection();invalidateItems();persistQueueState();
-  }catch(e){fb.ShowPopupMessage('Could not reorder playlists: '+String(e),'Otoha');}
+  }catch(e){playlistChangeHint=null;fb.ShowPopupMessage('Could not reorder playlists: '+String(e),'Otoha');}
   repaintAll();return true;
 }
 function cancelSidebarPlaylistDrag(){stopSidebarPlaylistScroll();sidebarPlaylistDrag=null;if(drag==='playlistorder')drag=null;repaintAll();}

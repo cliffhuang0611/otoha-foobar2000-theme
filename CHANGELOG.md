@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.1
+
+- Fix Play order showing and playing the wrong playlist after another playlist is deleted, moved, or inserted, in Otoha or elsewhere. Page history follows too.
+- Fix the lyrics editor reopening an older preview instead of the lyrics just saved, or a different source than the panel shows.
+- Treat tracks inside one file (CUE sheets, chapters) as separate tracks in shuffle, removal, Play order titles, artwork, and highlighting.
+- Keep applied lyric previews over local lyrics after changing tracks.
+- Correct the direction of the LRC `[offset]` tag: positive values now show lyrics sooner.
+- Let Escape leave fullscreen and close the duplicate and Normalize prompts and the sort and group menus.
+- Merge artist and album names that differ only in capitalization.
+- Keep the track selection in the open playlist when Play order changes.
+- Avoid re-reading the whole Play order on every track change.
+- Add an automated test suite, and correct the visualizer count and Queue width notes in the README.
+
 ## 1.3.0
 
 - Add resizable Queue/Lyrics panels with separate saved widths for compact and large windows.

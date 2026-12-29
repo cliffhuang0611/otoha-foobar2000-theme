@@ -534,7 +534,7 @@ function getSearchAlbumIdx(){
   var idx=getSearchIdx(), byKey=Object.create(null), arr=[],i,t,key,entry;
   for(i=0;i<idx.length;i++){
     t=idx[i]; if(!t.album) continue;
-    key=(t.aartist||t.artist||'')+'\u0001'+t.album;
+    key=((t.aartist||t.artist||'')+'\u0001'+t.album).toLowerCase();
     entry=byKey[key];
     if(!entry){ entry={key:key,album:t.album,artist:t.aartist||t.artist,year:t.year,handle:t.h,tracks:[]}; byKey[key]=entry; arr.push(entry); }
     entry.tracks.push(t);
@@ -1326,7 +1326,14 @@ function on_key_down(vkey){
     return;
   }
   if(ctxMenu){if(vkey===27)dismissTransientMenus();return;}
-  if(dupPrompt || rgPrompt || fsMode)return;
+  // fullscreen first: it covers the prompts, which reappear once it closes
+  if(fsMode){
+    if(vkey===27){if(vizMenuOpen){vizMenuOpen=false;repaintAll();}else exitFullscreen();}
+    return;
+  }
+  if(dupPrompt){if(vkey===27)dupKeep();return;}
+  if(rgPrompt){if(vkey===27){rgPrompt=null;repaintAll();}return;}
+  if(vkey===27&&(sgMenuOpen||plSortMenuOpen)){dismissTransientMenus();return;}
   if(ctrl&&!alt&&!shift&&vkey===36){keyboardAction('goHome');return;}
   if(queueKeyboardFocus&&queueVisible()&&rightTab==='queue'){
     if(vkey===46){if(!ctrl&&!alt&&queueSelection)removeQueueSelection();return;}
@@ -1606,7 +1613,7 @@ function on_dsp_preset_changed(){audioChanged('dsp');}
 // ReplayGain can also be switched from foobar's own Playback menu -- keep the pill honest
 function on_replaygain_mode_changed(){ repaintMain(); }
 // rgStat included: a ReplayGain scan lands as a tag write, so this is how the pill learns it finished
-function on_metadb_changed(handles,fromhook){ if(fromhook) return; clearTrackSelection(); invalidateItems(); invalidateLibrary(); albKeyCache={}; hueCache={}; artistCandCache={}; coverPickCache={}; lyricsFor=null; rgStat=null; updateNP(); repaintAll(); }
+function on_metadb_changed(handles,fromhook){ if(fromhook) return; settleTagWrites(handles); clearTrackSelection(); invalidateItems(); invalidateLibrary(); albKeyCache={}; hueCache={}; artistCandCache={}; coverPickCache={}; lyricsFor=null; rgStat=null; updateNP(); repaintAll(); }
 /* A switch changes which playlist is ACTIVE, not what any playlist contains -- and every cache
    invalidateItems() drops is keyed by playlist index, so none of them went stale here. Dropping
    them meant each switch re-derived covers and re-ran the art gates against an artCache that had
@@ -1614,14 +1621,15 @@ function on_metadb_changed(handles,fromhook){ if(fromhook) return; clearTrackSel
    caches that genuinely depend on playlist CONTENT are still cleared by the callbacks that mean
    content changed (items added/removed/reordered, playlists changed). */
 function on_playlist_switch(){ firstRow=firstRowT=0; repaintAll(); }
-function on_playlists_changed(){ invalidateItems(); repaintAll(); }
+function on_playlists_changed(){ invalidateItems(); syncPlaylistReferences(); repaintAll(); }
 function on_playlist_items_added(pl){ if(view==='playlist' && pl===plman.ActivePlaylist) clearTrackSelection(); invalidateItems(); if(dupWatch && dupWatch.pl===pl) scheduleDupScan(); repaintAll(); }
-function on_playlist_items_removed(){ if(view==='playlist') clearTrackSelection(); invalidateItems(); repaintAll(); }
-function on_playlist_items_reordered(){ if(view==='playlist') clearTrackSelection(); invalidateItems(); repaintAll(); }
+function on_playlist_items_removed(pl){ if(view==='playlist' && pl===plman.ActivePlaylist) clearTrackSelection(); invalidateItems(); repaintAll(); }
+function on_playlist_items_reordered(pl){ if(view==='playlist' && pl===plman.ActivePlaylist) clearTrackSelection(); invalidateItems(); repaintAll(); }
 function on_item_focus_change(){ repaintAll(); }
 
 layout();
 registerOtohaShortcuts();
+playlistNames=readPlaylistNames();
 restoreQueueState();
 updateNP();
 syncOrderFromFb(); applyPlaybackOrder();   // normalize native order (we manage shuffle ourselves)

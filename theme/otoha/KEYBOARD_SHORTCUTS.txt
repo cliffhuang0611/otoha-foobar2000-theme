@@ -7,7 +7,8 @@ When Otoha has keyboard focus:
  Delete                  Playlist tracks selected: remove from playlist; none selected: confirm deleting playlist
                          Library tracks selected: confirm deleting music files from disk
  Shift+Delete            Also confirms file deletion (playlist tracks included)
- Escape                  Search: previous page (Home if none); filter: close; otherwise deselect
+ Escape                  Fullscreen, menu, prompt or filter: close; Search: previous page (Home if none);
+                         otherwise deselect
  Ctrl+A                  Select all tracks in the current visible/filtered results
  Ctrl+Shift+A            Clear track selection
  Enter                   Play first selected track in display order

@@ -9,10 +9,27 @@ function stopLyricRequest(){
   if(lyRequest){try{lyRequest.abort();}catch(e){}lyRequest=null;}
 }
 function lyricOnlineState(){return lyOnline&&lyOnline.key===lyricTrackKey(NP)?lyOnline:null;}
+var LY_CACHE_MAX=200,lyTagWrites=Object.create(null);
+function forgetOnlineLyrics(key){
+  delete lyOnlineCache[key];delete lyTagWrites[key];
+  lyOnlineKeys=lyOnlineKeys.filter(function(k){return k!==key;});
+}
 function rememberOnlineLyrics(key,text){
-  if(!lyOnlineCache.hasOwnProperty(key))lyOnlineKeys.push(key);
-  lyOnlineCache[key]=text;
-  while(lyOnlineKeys.length>20)delete lyOnlineCache[lyOnlineKeys.shift()];
+  forgetOnlineLyrics(key);
+  lyOnlineKeys.push(key);lyOnlineCache[key]=text;
+  while(lyOnlineKeys.length>LY_CACHE_MAX)forgetOnlineLyrics(lyOnlineKeys[0]);
+}
+/* Tag writes finish later, in foobar. Keep the text just saved until the file really holds it, then
+   let go of it so edits made elsewhere are picked up again. */
+function rememberTagWrite(key,text){rememberOnlineLyrics(key,text);lyTagWrites[key]=true;}
+function settleTagWrites(handles){
+  if(!handles||!Object.keys(lyTagWrites).length)return;
+  function norm(v){return String(v||'').replace(/\r\n?/g,'\n').trim();}
+  for(var i=0;i<handles.Count;i++){
+    var h=handles[i],key=lyricTrackKey(h);if(!lyTagWrites[key])continue;
+    var stored=norm(embeddedLyrics(h)),text=norm(lyOnlineCache[key]);
+    if(stored&&(stored===text||stored===norm(plainLyricsText(text))))forgetOnlineLyrics(key);
+  }
 }
 function searchOnlineLyrics(){
   if(!NP)return;
@@ -89,9 +106,7 @@ function applyLyricDialog(){
   if(!lyDialog||lyDialog.state!==lyricOnlineState())return;
   var state=lyDialog.state,chosen=state.results[lyDialog.selected];if(!chosen)return;
   var text=chosen.syncedLyrics||chosen.plainLyrics;
-  rememberOnlineLyrics(state.key,text);lyricsFor=null;loadLyrics();
-  // An explicit preview can replace currently displayed local lyrics without writing them.
-  lyrics=parseLyrics(text);lyLay={lyr:null,w:-1};lySnap=true;lyStScroll=0;
+  rememberOnlineLyrics(state.key,text);lyricsFor=null;loadLyrics(); // overrides local lyrics without writing them
   state.status='LRCLIB preview';closeLyricDialog();
 }
 function lyricPanelMenu(x,y){
@@ -128,6 +143,7 @@ function handleLyricsMenuAction(action,menu){
   try{
     var values={};values[field]=text;
     songList([menu.handle]).UpdateFileInfoFromJSON(JSON.stringify(values));
+    rememberTagWrite(lyricTrackKey(menu.handle),text);
     var state=lyricOnlineState();if(state)state.status='Metadata write requested';
   }catch(e){fb.ShowPopupMessage('Could not save lyrics: '+String(e),'Otoha');}
   repaintAll();
@@ -138,8 +154,7 @@ function deleteLyricsMetadata(handle){
     for(var i=0;i<LYRIC_META_FIELDS.length;i++)if(info.MetaFind(LYRIC_META_FIELDS[i])>=0)values[LYRIC_META_FIELDS[i]]='';
     if(!Object.keys(values).length)return;
     songList([handle]).UpdateFileInfoFromJSON(JSON.stringify(values));
-    var key=lyricTrackKey(handle);delete lyOnlineCache[key];
-    lyOnlineKeys=lyOnlineKeys.filter(function(k){return k!==key;});
+    var key=lyricTrackKey(handle);forgetOnlineLyrics(key);
     if(lyOnline&&lyOnline.key===key)lyOnline.status='Lyric metadata removal requested';
     if(lyricTrackKey(NP)===key){lyricsFor=null;loadLyrics();}
   }catch(e){fb.ShowPopupMessage('Could not delete lyric metadata: '+String(e),'Otoha');}

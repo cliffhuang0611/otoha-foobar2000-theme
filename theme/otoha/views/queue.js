@@ -3,7 +3,7 @@
    every module shares one global scope, so load order is set there. */
 
 /* Manually-queued rows have no playlist behind them, so their title/artist are formatted per
-   handle rather than read from a playlist's meta. Cached by path: the queue redraws on every
+   handle rather than read from a playlist's meta. Cached by track: the queue redraws on every
    hover inside the panel, and two EvalWithMetadb calls per row per frame is pure interop. */
 var qMetaCache={};
 var queueDrag=null,queueSelection=null;
@@ -84,7 +84,8 @@ function upNextEntries(limit){
   if(items)for(var i=start;i<items.Count&&out.length<limit;i++)out.push({pl:pl,item:i,handle:items[i]});
   return out;
 }
-function playOrderEntries(){
+// Where the finite order comes from: the playlist, the current position in it, and manual additions.
+function playOrderSource(){
   var current=fb.IsPlaying||fb.IsPaused?fb.GetNowPlaying():stoppedTrack();
   var loc=playingLoc(),pl=-1,index=-1,q=plman.GetPlaybackQueueContents(),handoff=shuffleHandoffQueueIndex();
   if(stoppedPlayback&&!(fb.IsPlaying||fb.IsPaused)){pl=playlistOfName(stoppedPlayback);index=stoppedIndex;}
@@ -95,11 +96,15 @@ function playOrderEntries(){
     index=shuffleHandoff.item>0?shuffleHandoff.item-1:items.Count-1;
     if(!current||!queueHandlesEqual(items[index],current))index=-1;
   }else if(loc&&loc.IsValid){pl=loc.PlaylistIndex;index=loc.PlaylistItemIndex;}
-  var out=[],items=pl>=0?getItems(pl):null;
-  if(items)for(var i=0;i<items.Count;i++)out.push({pl:pl,item:i,handle:items[i],current:i===index});
-  if(current&&index<0){index=0;out.unshift({handle:current,current:true});}
   var manual=[];
   for(var i=0;i<q.length;i++)if(i!==handoff)manual.push({q:i,handle:q[i].Handle,current:false});
+  return {pl:pl,index:index,current:current,manual:manual,items:pl>=0?getItems(pl):null};
+}
+function playOrderEntries(){
+  var src=playOrderSource(),pl=src.pl,index=src.index,current=src.current,manual=src.manual;
+  var out=[],handles=pl>=0?getHandles(pl):[];
+  for(var i=0;i<handles.length;i++)out.push({pl:pl,item:i,handle:handles[i],current:i===index});
+  if(current&&index<0){index=0;out.unshift({handle:current,current:true});}
   if(manual.length)out=out.slice(0,index+1).concat(manual,out.slice(index+1));
   if(upNextStopState!==null&&current&&index>=0)out=out.slice(0,index+1);
   return out;
@@ -248,7 +253,7 @@ function drawQueueDragMarker(gr){
   gr.FillSolidRect(row.x0,y-1,row.x1-row.x0,2,COL.accent);
 }
 function qRowMeta(h){
-  var p=h.Path, e=qMetaCache[p];
+  var p=handleKey(h), e=qMetaCache[p];
   if(!e) e=qMetaCache[p]={t:TF.title.EvalWithMetadb(h), a:TF.artist.EvalWithMetadb(h)};
   return e;
 }

@@ -1,10 +1,5 @@
 /* Native multiline editor. Data enters the textarea as text, never as HTML. */
-function currentLyricsText(h){
-  var key=lyricTrackKey(h);
-  if(lyOnlineCache[key])return lyOnlineCache[key];
-  var base=h.Path.replace(/\.[^.\\\/]+$/,'');
-  return embeddedLyrics(h)||readFirst([base+'.lrc',base+'.txt'])||'';
-}
+function currentLyricsText(h){return lyricsTextFor(h);}
 function editLyricDialogSelection(){
   if(!lyDialog||lyDialog.state!==lyricOnlineState())return;
   var state=lyDialog.state,row=state.results[lyDialog.selected];if(!row)return;
@@ -40,7 +35,7 @@ function lyricsEditorAction(h,action,text,overwrite){
     if(action==='preview'){
       rememberOnlineLyrics(lyricTrackKey(h),text);
       if(lyOnline&&lyOnline.key===lyricTrackKey(h))lyOnline.status='Edited lyrics preview';
-      if(lyricTrackKey(NP)===lyricTrackKey(h)){lyricsFor=null;loadLyrics();lyrics=parseLyrics(text);lyLay={lyr:null,w:-1};lySnap=true;lyStScroll=0;repaintAll();}
+      if(lyricTrackKey(NP)===lyricTrackKey(h)){lyricsFor=null;loadLyrics();repaintAll();}
       return JSON.stringify({ok:true,message:'Lyrics applied to the panel. Not saved to disk.'});
     }
     if(action==='metadata'){
@@ -50,6 +45,8 @@ function lyricsEditorAction(h,action,text,overwrite){
       var info=h.GetFileInfo(true);
       for(var i=0;i<aliases.length;i++)if(info.MetaFind(aliases[i])>=0)values[aliases[i]]='';
       songList([h]).UpdateFileInfoFromJSON(JSON.stringify(values));
+      rememberTagWrite(lyricTrackKey(h),text);
+      if(lyricTrackKey(NP)===lyricTrackKey(h)){lyricsFor=null;loadLyrics();repaintAll();}
       return JSON.stringify({ok:true,message:'Metadata write requested. Foobar2000 reports any tagging errors.'});
     }
     if(action!=='txt'&&action!=='lrc')throw new Error('Unknown editor action.');
@@ -60,7 +57,12 @@ function lyricsEditorAction(h,action,text,overwrite){
     var content=action==='txt'?plainLyricsText(text):text;
     if(!utils.WriteTextFile(path,content,true))throw new Error('Could not write the lyric file. Check folder permissions.');
     if(String(utils.ReadUTF8(path)).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')!==content)throw new Error('Could not verify the saved lyric file.');
-    if(lyricTrackKey(NP)===lyricTrackKey(h)){lyricsFor=null;loadLyrics();repaintAll();}
+    // Never leave an older preview standing in for what was just saved. Tags can still outrank the
+    // new file, so keep the saved text for this session unless the file is what will be read back.
+    var key=lyricTrackKey(h),hadPreview=lyOnlineCache.hasOwnProperty(key);
+    if(action==='lrc'){forgetOnlineLyrics(key);if(lyricsTextFor(h).replace(/\r\n?/g,'\n')!==text)rememberOnlineLyrics(key,text);}
+    else if(hadPreview)rememberOnlineLyrics(key,text);
+    if(lyricTrackKey(NP)===key){lyricsFor=null;loadLyrics();repaintAll();}
     return JSON.stringify({ok:true,message:'Saved: '+path});
   }catch(e){return JSON.stringify({ok:false,message:String(e.message||e)});}
 }
