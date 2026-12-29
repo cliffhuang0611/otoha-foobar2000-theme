@@ -10,6 +10,3 @@
 *.sqlite binary
 *.dll    binary
 *.exe    binary
-
-# cmd.exe expects Windows line endings.
-*.bat    text eol=crlf

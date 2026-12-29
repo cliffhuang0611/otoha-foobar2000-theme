@@ -67,7 +67,6 @@ INSTALL
   1. Install foobar2000 v2, 64-bit. A separate portable copy is useful for testing.
   2. Close foobar2000. Copy profile/otoha to your profile's otoha folder.
      Copy missing component folders from profile/user-components-x64 as well.
-     If your JSplitter is older than 3.9.8, replace its folder with the bundled one.
   3. Start foobar2000 and select Columns UI under Preferences > Display.
   4. Import extras/otoha-layout.fcl in Columns UI preferences, including Main Layout,
      Toolbar Layout, and Misc Layout. Add music under Preferences > Media Library.
@@ -80,7 +79,7 @@ INSTALL
 REQUIREMENTS
   foobar2000 v2 (64-bit), Windows 10 or 11.
   Fonts: none to install -- it uses Segoe UI / Segoe MDL2 Assets, both built in.
-  Components: Columns UI, JSplitter 4.4.9 -- both bundled.
+  Components: Columns UI, JSplitter -- all bundled, installed only if missing.
 
 FIRST RUN
   Otoha reads foobar's Media Library. On a new foobar that library is empty, so
