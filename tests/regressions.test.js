@@ -103,3 +103,13 @@ test('shuffle off, then deleting the source playlist, leaves no stray track', ()
   const h = setup({}, { X: 'x', P: 'a,b,c,d,e' }); h.get('pbShuffle=true'); h.call('playPlaylistItem', 1, 0); h.call('toggleShuffle'); assert.equal(h.queue.length, 1);
   h.call('doDeletePlaylist', 1); h.tick(300); assert.equal(h.queue.length, 0); const next = h.playOrder().split(',')[1]; h.endTrack(); assert.equal(h.now.tags.TITLE, next);
 });
+test('Play order, Stop, shuffle and artist queueing work with no active playlist', () => {
+  const h = setup({}, { P: 'a,b,c', Open: 'x' }); h.play(0, 0); h.active = 1; h.call('doDeletePlaylist', 1); assert.equal(h.active, -1);
+  const e = h.call('playOrderEntries'); h.call('installPlayOrder', [e[0], e[2], e[1]], 0); h.tick(300); assert.equal(h.playOrder(), 'a*,c,b');
+  h.active = -1; h.call('enqueueArtistHandles', [h.track('q')]); h.tick(300); assert.equal(h.playOrder(), 'a*,q,c,b');
+  h.active = -1; h.call('toggleShuffle'); h.active = -1; h.call('stopPlaybackRetainingQueue'); assert.equal(h.playing, false); h.active = -1; h.call('playOrPauseRetainingQueue'); assert.equal(h.playing, true);
+});
+test('theme scripts are plain ASCII', () => {   // JSplitter reads them as ANSI, so anything else is garbled
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..', 'theme', 'otoha');
+  for (const f of fs.readdirSync(root, { recursive: true })) if (f.endsWith('.js')) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'latin1'), /[^\x00-\x7f]/, f);
+});

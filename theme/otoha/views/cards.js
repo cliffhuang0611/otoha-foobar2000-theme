@@ -28,7 +28,7 @@ function paintArtistCard(gr,x,y,w,a,hov){
   if(w<=24) return;
   var cs=w-24;
   drawCircle(gr,x+12,y+12,cs,artistCover(a.name,a.handle),a.name);
-  tC(gr,a.name,FONT.card,COL.text,x+12,y+cs+18,w-24,20);
+  tCE(gr,a.name,FONT.card,COL.text,x+12,y+cs+18,w-24,20);
   tC(gr,'Artist',FONT.plSub,COL.text2,x+12,y+cs+40,w-24,16);
 }
 /* The artist grid is the bulk of a home frame -- ~30 cards on a wide window, each an antialiased
