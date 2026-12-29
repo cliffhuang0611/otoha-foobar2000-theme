@@ -56,8 +56,7 @@ No Verdant installation, window-management component, extra fonts, or JavaScript
    Back up that folder before changing an existing setup.
 4. Copy the component folders from the extracted ZIP’s **`profile/user-components-x64/`** into
    `<profile>\user-components-x64\`.
-   Keep an existing Columns UI, and an existing JSplitter if it is 3.9.8 or later. Replace an older
-   JSplitter folder with the bundled one, which Chinese and Japanese input needs.
+   Keep any existing installations of Columns UI or JSplitter rather than replacing them.
 5. Copy **the contents of the extracted ZIP’s `profile/otoha/`** into `<profile>\otoha\`.
 6. Start foobar2000 and select **Columns UI** when asked. If needed, select it under
    Preferences → Display and restart.
@@ -86,9 +85,6 @@ Download and extract the latest release ZIP. Close foobar2000 and back up `<prof
 then replace its contents with the ZIP’s **`profile/otoha/`** files. Keep your existing layout,
 panel properties, and profile configuration.
 Start foobar2000 again. No component reinstall or layout import is needed for ordinary script updates.
-
-**Updating to 1.4.0 from an earlier version:** also replace `<profile>\user-components-x64\foo_uie_jsplitter\`
-with the ZIP’s copy while foobar2000 is closed, or run `install.bat`, which does it for you.
 
 ### Switching from an earlier Verdant-based setup
 
