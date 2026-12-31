@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- Open foobar2000's DSP Manager directly: right-click the audio icon beside volume, or choose **DSP preset → Edit DSPs...**.
+
 ## 1.4.0
 
 - Show Chinese and Japanese IME text inside Search, the Ctrl+F filter, and Rename while it is being composed, underlined until confirmed, with the candidate list beside the field. Requires JSplitter 3.9.8 or later; older versions behave as before.
