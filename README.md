@@ -340,6 +340,7 @@ Otoha installs independently; a Verdant installation is not required.
   no API key is needed. See [LRCLIB's API documentation](https://lrclib.net/docs).
 - One icon beside volume opens **output-device and saved DSP-preset** selectors, with active choices,
   scrolling flyouts, and explicit switching. Unsupported host APIs are handled with a message.
+- **Open foobar2000's DSP Manager** by right-clicking that icon, or with **DSP preset → Edit DSPs...**.
 - The same menu includes **Scheduler → Stop after current song**, using foobar2000's native setting.
   It can be switched on/off without interrupting the current track; the settings icon uses the accent color
   while enabled. There are no timed stops or extra scheduler components.

@@ -31,6 +31,13 @@ function audioOpen(){
     lists:{output:audioChoiceItems('output'),dsp:audioChoiceItems('dsp'),scheduler:audioChoiceItems('scheduler')}};
   AUDIO_ROW_HB=[];repaintAll();
 }
+// foobar2000's own DSP Manager page. Otoha's menu strip has no Playback menu to reach it from.
+function openDspManager(){
+  audioClose();
+  var opened=false;
+  try{opened=fb.RunMainMenuCommand('Playback/DSP settings/Preferences');}catch(e){}
+  if(!opened)try{fb.ShowPreferences();}catch(e){}
+}
 function audioClose(){if(audioPopup){audioPopup=null;AUDIO_ROW_HB=[];repaintAll();}}
 function audioFocus(kind){
   if(!audioPopup || (kind!=='output'&&kind!=='dsp'&&kind!=='scheduler') || audioPopup.sub===kind) return;
@@ -42,6 +49,7 @@ function audioFocus(kind){
 function audioApply(row){
   if(!audioPopup||!row) return;
   if(row.type==='section'){audioFocus(row.section);return;}
+  if(row.type==='editdsp'){openDspManager();return;}
   if(row.type!=='item') return;
   var list=audioPopup.lists[row.section].items, choice=list[row.idx];
   if(!choice) return;
@@ -97,7 +105,7 @@ function drawAudioMenu(gr){
   if(!m.sub) return;
   var contents=m.lists[m.sub],items=contents.items;
   // Submenu touches parent horizontally, so the pointer can enter without crossing a gap.
-  var sw=Math.min(m.sub==='output'?340:290,Math.max(190,W-24)),srow=34,head=38,foot=8;
+  var sw=Math.min(m.sub==='output'?340:290,Math.max(190,W-24)),srow=34,head=38,editRow=m.sub==='dsp'?srow+5:0,foot=8+editRow;
   var available=Math.max(1,R.barY-16);
   var page=Math.max(1,Math.floor((available-head-foot)/srow));
   m.page=Math.max(1,Math.min(items.length||1,page));
@@ -117,6 +125,13 @@ function drawAudioMenu(gr){
   gr.FillRoundRect(sx,sy,sw,sh,8,8,RGB(48,48,48));
   tL(gr,m.sub==='output'?'Output device':m.sub==='dsp'?'DSP preset':'Scheduler',FONT.pl,COL.text,sx+15,sy+5,sw-30,29);
   gr.FillSolidRect(sx+12,sy+head-2,sw-24,1,COL.line);
+  if(editRow){
+    var ey=sy+sh-srow-4;
+    gr.FillSolidRect(sx+12,ey-3,sw-24,1,COL.line);
+    if(hv(sx,ey,sx+sw,ey+srow))gr.FillRoundRect(sx+4,ey,sw-8,srow,4,4,COL.hover);
+    tL(gr,'Edit DSPs...',FONT.plSub,COL.text,sx+29,ey,sw-44,srow);
+    AUDIO_ROW_HB.push({x0:sx,y0:ey,x1:sx+sw,y1:ey+srow,type:'editdsp'});
+  }
   if(!items.length){
     tL(gr,contents.error||('No '+(m.sub==='output'?'devices':'saved presets')),FONT.plSub,COL.text2,sx+14,sy+head,sw-28,srow);
     return;

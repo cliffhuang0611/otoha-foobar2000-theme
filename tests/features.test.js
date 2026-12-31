@@ -166,3 +166,15 @@ test('shortcuts, menu strip, wheel, refresh, menu commands, unload', () => {
   const h = world({ height: 420 }); h.press(78, 'ctrl'); assert.ok(h.find('New Playlist') > 0); h.open(0); h.press(35); h.tick(1000); h.settle(); assert.ok(h.get('firstRow') > 0); h.press(36); h.tick(1000); h.settle(); assert.equal(h.get('firstRow'), 0); h.get('mx=R.main.x+50;my=R.main.y+300'); h.call('on_mouse_wheel', -1); h.tick(1000); h.settle(); assert.ok(h.get('firstRow') > 0); h.press(116); h.settle(); h.press(116, 'ctrl'); assert.ok(h.calls.includes('Reload'));
   h.click(h.get('HB_MENU')[0]); assert.ok(h.calls.includes('Menu:file')); h.call('on_main_menu_dynamic', 4718); assert.equal(h.get('view'), 'home'); h.call('enterFullscreen'); h.call('setFsView', 'viz'); h.call('on_script_unload'); assert.equal([...h.timers.values()].filter(t => t.every).length, 0, 'no timers left running');
 });
+
+test('DSP Manager opens from the audio icon and from the DSP preset menu', () => {
+  const h = world(), cmd = 'Playback/DSP settings/Preferences', ran = () => h.commands.filter(c => c[0] === cmd).length;
+  h.settle(); const b = h.get('HB_AUDIO')[0], mid = r => [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+  assert.equal(h.call('on_mouse_rbtn_up', ...mid(b)), true); assert.equal(ran(), 1); assert.equal(h.get('audioPopup'), null);
+  h.click(b); h.paint(); h.click(h.get('AUDIO_ROW_HB').find(r => r.section === 'dsp' && r.type === 'section')); h.paint();
+  const rows = h.get('AUDIO_ROW_HB'), edit = rows.find(r => r.type === 'editdsp'), items = rows.filter(r => r.type === 'item'), sub = h.get('audioPopup.subRect');
+  assert.ok(edit.y1 <= sub.y1 && items.every(r => r.y1 <= edit.y0), 'below the presets, inside the menu');
+  h.click(edit); assert.equal(ran(), 2); assert.equal(h.get('audioPopup'), null);
+  h.click(b); h.paint(); h.click(h.get('AUDIO_ROW_HB').find(r => r.section === 'output' && r.type === 'section')); h.paint();
+  assert.ok(!h.get('AUDIO_ROW_HB').some(r => r.type === 'editdsp'), 'only in the DSP menu');
+});

@@ -471,6 +471,7 @@ function on_mouse_rbtn_up(x,y){
     return true;
   }
   if(ctxMenu||confirmDel||renameEdit||dupPrompt||rgPrompt||audioPopup) return true;   // a modal is open: swallow
+  if(hit(HB_AUDIO,x,y)){openDspManager();return true;}
   queueKeyboardFocus=queuePaneHit(x,y);
   if((!fsMode&&view==='lyrics'&&inRect(x,y,{x0:R.main.x,y0:R.main.y,x1:R.main.x+R.main.w,y1:R.main.y+R.main.h}))||(fsMode&&fsView==='lyrics'&&y<H-M.barH-22)||(!fsMode&&queueVisible()&&rightTab==='lyrics'&&inRect(x,y,{x0:R.queue.x,y0:R.queue.y+50,x1:R.queue.x+R.queue.w,y1:R.queue.y+R.queue.h}))){
     lyricPanelMenu(x,y);return true;

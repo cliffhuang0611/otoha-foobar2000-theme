@@ -23,7 +23,7 @@
 
 // the key is `features`, not `options` -- without features.drag_n_drop the panel is never
 // registered as an OLE drop target, so no on_drag_* fires
-var OTOHA_VERSION='1.4.0';
+var OTOHA_VERSION='1.4.1';
 window.DefineScript('Otoha', { author:'cliffhuang0611 (based on Verdant by superziper)', version:OTOHA_VERSION, features:{ drag_n_drop:true, grab_focus:true } });
 var DLGC_WANTALLKEYS=0x0004;   // capture Ctrl+F and text editing from every view (see applyKeyMode)
 
