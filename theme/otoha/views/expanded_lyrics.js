@@ -32,7 +32,7 @@ function setRightTab(tab){
   rightTab=tab;if(tab==='lyrics'){loadLyrics();lySnap=true;}else stopLyAnim();repaintAll();
 }
 function drawExpandLyricsButton(gr,r){
-  var size=28,x=r.x+146,y=r.y+14;
+  var size=28,x=r.x+18+Math.ceil(gr.CalcTextWidth('Queue',FONT.tab)+gr.CalcTextWidth('Lyrics',FONT.tab))+36,y=r.y+14;
   HB_EXPAND_LYRICS={x0:x,y0:y,x1:x+size,y1:y+size};
   var hot=hv(x,y,x+size,y+size);
   gr.FillRoundRect(x,y,size,size,8,8,hot?COL.hover:COL.elev);

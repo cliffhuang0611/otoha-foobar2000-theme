@@ -4,6 +4,8 @@
 
 /* ---- All Songs: header + group-by pill + grouped/flat track list ---- */
 function drawSongs(gr,r){
+  HB_COLLAPSE_ALL = null;
+  HB_COLLAPSE = [];
   HB_TR=[]; HB_CARD=[]; HB_SG=null; HB_RGNORM=null;
   var songsOk=ensureBuilt('songs',songsReady,songsSteps);
   if(!songsOk || !gateReady('songsart',rowHandlesSongs(),0,ROW_GATE_MS)){   // 0 = the default cap
@@ -20,10 +22,11 @@ function drawSongs(gr,r){
   // Size both pills to that actual width, rather than allowing Group to hide beneath Queue.
   var shownRight=(W<1180&&compactQueueOpen&&R.queueW)?Math.min(rx,R.queue.x-M.gap-M.cpad):rx;
   var compactAvail=Math.max(200,shownRight-lx);
-  var pgap=8;
-  var gpW=compact?Math.max(115,Math.floor((compactAvail-pgap)*0.46)):232;
-  var nzW=compact?Math.max(100,compactAvail-gpW-pgap):Math.max(196,Math.round(gr.CalcTextWidth('Normalize volume',FONT.pl))+72);
-  var clW=nzW+pgap+gpW, clX=compact?lx:Math.max(lx+art+24,rx-clW), gpX=clX+nzW+pgap;
+  var pgap=8, allBtnW=(g!=='none')?38:0, allExtra=(g!=='none')?(allBtnW+pgap):0;
+  var gpW=compact?Math.max(115,Math.floor((compactAvail-pgap-allExtra)*0.46)):232;
+  var nzW=compact?Math.max(100,compactAvail-gpW-pgap-allExtra):Math.max(196,Math.round(gr.CalcTextWidth('Normalize volume',FONT.pl))+72);
+  var clW=allExtra+nzW+pgap+gpW, clX=compact?lx:Math.max(lx+art+24,rx-clW);
+  var nzX=clX+allExtra, gpX=nzX+nzW+pgap;
   var tx=lx+art+(compact?14:24);
   var tw=compact?Math.max(30,rx-tx):Math.max(30,clX-12-tx);
   tL(gr,'LIBRARY',FONT.eyebrow,COL.text,tx,ay+6,tw,18);
@@ -31,9 +34,16 @@ function drawSongs(gr,r){
   tL(gr,fmtNum(songsTracks.length)+' songs'+(songsTotalSec>0?(' '+CH_DOT+' '+fmtDur(songsTotalSec)):''),FONT.meta,COL.text2,tx,ay+(compact?96:150),tw,22);
   // Raise compact controls to avoid sitting flush against the list/header seam.
   var pillY=compact?r.y+SHEAD-106:ay+142;
-  HB_RGNORM=drawNormalizePill(gr,clX,pillY,nzW,38);
+  if(g!=='none'){
+    var allHov=hv(clX,pillY,clX+allBtnW,pillY+38);
+    var anyOpen=areAnyGroupsExpanded('songs');
+    gr.FillRoundRect(clX,pillY,allBtnW,38,19,19,allHov?COL.hover:COL.pill);
+    tC(gr,anyOpen?'-':'+',FONT.pl,COL.text,clX,pillY,allBtnW,38);
+    HB_COLLAPSE_ALL={x0:clX,y0:pillY,x1:clX+allBtnW,y1:pillY+38,scope:'songs'};
+  }
+  HB_RGNORM=drawNormalizePill(gr,nzX,pillY,nzW,38);
   HB_SG=drawDropPill(gr,gpX,pillY,gpW,38,'Group: '+labelOf(SONGS_GROUPS,songsGroup,'No grouping'),sgMenuOpen);
-
+  
   if(!songsRows.length && !inlineFilterActive()){
     tC(gr,'Nothing in your library yet',FONT.sect,COL.text2,r.x,r.y+SHEAD+40,r.w,24);
     tC(gr,'Add a music folder via Library '+CH_BULL+' Configure.',FONT.qArtist,COL.text3,r.x,r.y+SHEAD+70,r.w,18);
@@ -111,7 +121,7 @@ function drawSongs(gr,r){
       // divider only once the row's top edge is actually in view (it sits above the crop band)
       if(j>0 && !nest && ry+2>=rowsTop) gr.DrawLine(lx,ry+2,rx,ry+2,banner?2:1,COL.line);
       var hb0=Math.max(blockTop-(banner?0:4),rowsTop), hb1=vy1;
-      var hHov=isArt && hb1>hb0 && hv(lx-8,hb0,rx+8,hb1);
+      var hHov=hb1>hb0 && hv(lx-8,hb0,rx+8,hb1);
       if(banner) gr.FillRoundRect(lx-8,blockTop,rx-lx+16,blockH,8,8,hHov?COL.hover:RGB(34,34,34));
       else if(hHov) gr.FillRoundRect(lx-8,blockTop-4,rx-lx+16,blockH+8,6,6,COL.rowHover);
       if(isArt) drawCircle(gr,hx,hy,acs,rowCover(row),row.label);
@@ -125,8 +135,17 @@ function drawSongs(gr,r){
       if(banner) tL(gr,'ARTIST',FONT.eyebrow,COL.text3,htx,ty0,htw,eyeH);
       tL(gr,row.label,nest?FONT.sect:FONT.sect2,COL.text,htx,ty0+eyeH,htw,nameH);
       tL(gr,sub,FONT.plSub,COL.text2,htx,ty0+eyeH+nameH,htw,subH);
+      
+      var colBtnW = 32, colBtnX = rx - colBtnW;
       // artist headers are a shortcut to the full artist page
-      if(isArt && hb1>hb0) HB_CARD.push({x0:lx-8,y0:hb0,x1:rx+8,y1:hb1,kind:'artist',id:row.label});
+      if(hb1>hb0){
+        var chev = row.collapsed ? '+' : '-';
+        var cHov = hv(colBtnX, hb0, rx+8, hb1);
+        tC(gr, chev, FONT.sect2, cHov ? COL.accent : COL.text2, colBtnX, blockTop, colBtnW, blockH);
+        HB_COLLAPSE.push({x0:colBtnX, y0:hb0, x1:rx+8, y1:hb1, scope:(view==='songs'?'songs':'pl:'+p.i), row:row});
+        if(isArt) HB_CARD.push({x0:lx-8,y0:hb0,x1:colBtnX,y1:hb1,kind:'artist',id:row.label});
+        else HB_CARD.push({x0:lx-8,y0:hb0,x1:colBtnX,y1:hb1,kind:'songs_album_sel',items:row.items});
+      }
     }
   }
   // crop the partial rows top & bottom (tallest row is a group header), then the sticky column header

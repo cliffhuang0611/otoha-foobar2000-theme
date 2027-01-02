@@ -120,7 +120,7 @@ function loadArtist(name){
    each carrying its own height + precomputed y. Grouping only re-sorts the index, never re-reads
    the library. Rows: {k:'g1'|'g2'|'t'}; headers also carry kind:'artist'|'album'. */
 var songsIdx=null, songsRows=null, songsTracks=null, songsContentH=0, songsTotalSec=0;
-var songsGroup='both',songsScroll=0,songsScrollT=0,SONGS_MAXPX=0;
+var songsGroup=window.GetProperty('otoha.songsGroup','both'),songsScroll=0,songsScrollT=0,SONGS_MAXPX=0;
 var sgMenuOpen=false, SG_HB=[], HB_SG=null, HB_ALLSONGS=null, HB_RGNORM=null;
 var SONGS_GROUPS=[['No grouping','none'],['By artist','artist'],['By album','album'],['By artist & album','both']];
 /* ---- group-list metrics: one indent step per nesting level (SG_IND) and one shared vertical
@@ -173,6 +173,74 @@ function cmpTrk(a,b){
   var ad=a.dn||2147483647,bd=b.dn||2147483647,at=a.tn||2147483647,bt=b.tn||2147483647;
   return (ad-bd)||(at-bt)||cmpStr(a.title,b.title);
 }   // within an album: DISCNUMBER, TRACKNUMBER, then title
+
+var collapsedGroups = (function(){
+  var o = Object.create(null);
+  try {
+    var raw = window.GetProperty('otoha.collapsedGroups', '{}');
+    var parsed = JSON.parse(raw);
+    if(parsed && typeof parsed === 'object'){
+      for(var k in parsed) if(parsed[k]) o[k] = true;
+    }
+  } catch(e){}
+  return o;
+})();
+
+function saveCollapsedGroups(){
+  try { window.SetProperty('otoha.collapsedGroups', JSON.stringify(collapsedGroups)); } catch(e){}
+}
+
+var HB_COLLAPSE = [];
+
+function groupCollapseKey(scope, row){
+  if(row.kind === 'artist') return scope + ':a:' + String(row.label).toLowerCase();
+  return scope + ':al:' + String(row.sub || '').toLowerCase() + ':' + String(row.label).toLowerCase();
+}
+
+function isGroupCollapsed(scope, row){
+  return !!collapsedGroups[groupCollapseKey(scope, row)];
+}
+
+function toggleGroupCollapse(scope, row){
+  var k = groupCollapseKey(scope, row);
+  if(collapsedGroups[k]) delete collapsedGroups[k];
+  else collapsedGroups[k] = true;
+  saveCollapsedGroups();
+  if(scope === 'songs'){ if(songsIdx) buildSongsRows(); }
+  else { plGroupedCache = null; }
+  repaintAll();
+}
+
+var HB_COLLAPSE_ALL = null;
+
+function areAnyGroupsExpanded(scope){
+  var rows = (scope === 'songs') ? songsRows : (plGroupedCache ? plGroupedCache.rows : null);
+  if(!rows) return true;
+  for(var i=0; i<rows.length; i++){
+    if((rows[i].k === 'g1' || rows[i].k === 'g2') && !rows[i].collapsed) return true;
+  }
+  return false;
+}
+
+function toggleAllGroups(scope){
+  var collapse = areAnyGroupsExpanded(scope);
+  var rows = (scope === 'songs') ? songsRows : (plGroupedCache ? plGroupedCache.rows : null);
+  if(rows){
+    for(var i=0; i<rows.length; i++){
+      var r0 = rows[i];
+      if(r0.k === 'g1' || r0.k === 'g2'){
+        var k = groupCollapseKey(scope, r0);
+        if(collapse) collapsedGroups[k] = true;
+        else delete collapsedGroups[k];
+      }
+    }
+  }
+  saveCollapsedGroups();
+  if(scope === 'songs'){ if(songsIdx) buildSongsRows(); }
+  else { plGroupedCache = null; }
+  repaintAll();
+}
+
 function buildSongsRows(){
   var idx=getSongsIdx().slice(0), g=songsGroup, rows=[], tracks=[], i;
   if(inlineFilterActive() && filterQuery.trim()) idx=idx.filter(function(t){return fuzzyTrackMatch(filterQuery,[t.title,t.artist,t.aartist,t.album]);});
@@ -190,18 +258,40 @@ function buildSongsRows(){
     if(g==='artist'){
       if(t.kA!==curA){ curA=t.kA; n=0; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
     } else if(g==='album'){
-      if(t.kG!==curAl){ curAl=t.kG; n=0; ref1={k:'g1',kind:'album',label:t.album,sub:t.aartist+(t.year?(' '+CH_DOT+' '+t.year):''),h:h1,handle:t.h,seed:t.artkey,count:0,albums:0}; rows.push(ref1); }
+      if(t.kG!==curAl){ curAl=t.kG; n=0; ref1={k:'g1',kind:'album',label:t.album,sub:t.aartist+(t.year?(' '+CH_DOT+' '+t.year):''),h:h1,handle:t.h,seed:t.artkey,count:0,albums:0,items:[]}; rows.push(ref1); }
     } else if(g==='both'){
       if(t.kA!==curA){ curA=t.kA; curAl=null; ref2=null; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
-      if(t.kG!==curAl){ curAl=t.kG; n=0; ref2={k:'g2',kind:'album',label:t.album,sub:t.year||'',h:SG_H2,handle:t.h,seed:t.artkey,count:0}; rows.push(ref2); if(ref1) ref1.albums++; }
+      if(t.kG!==curAl){ curAl=t.kG; n=0; ref2={k:'g2',kind:'album',label:t.album,sub:t.year||'',h:SG_H2,handle:t.h,seed:t.artkey,count:0,items:[]}; rows.push(ref2); if(ref1) ref1.albums++; }
     }
     n++; tracks.push(t);
+    var ti=tracks.length-1;
     // one candidate per album for the artist header's avatar -- the first with art wins (rowCover)
     if(ref1 && ref1.cands && ref1.ckey!==t.artkey && ref1.cands.length<COVER_CANDS){ ref1.ckey=t.artkey; ref1.cands.push(t.h); }
-    rows.push({k:'t',t:t,n:(g==='none'?tracks.length:n),ti:tracks.length-1,h:trH});
-    if(ref1) ref1.count++;
-    if(ref2) ref2.count++;
+    rows.push({k:'t',t:t,n:(g==='none'?tracks.length:n),ti:ti,h:trH});
+    if(ref1){ ref1.count++; if(ref1.items) ref1.items.push(ti); }
+    if(ref2){ ref2.count++; if(ref2.items) ref2.items.push(ti); }
   }
+
+  var visRows = [], skipG1 = false, skipG2 = false;
+  for(i=0; i<rows.length; i++){
+    var r0 = rows[i];
+    if(r0.k === 'g1'){
+    skipG1 = isGroupCollapsed('songs', r0);
+    skipG2 = false;
+    r0.collapsed = skipG1;
+    visRows.push(r0);
+    } else if(r0.k === 'g2'){
+    if(skipG1) continue;
+    skipG2 = isGroupCollapsed('songs', r0);
+    r0.collapsed = skipG2;
+    visRows.push(r0);
+    } else {
+    if(skipG1 || skipG2) continue;
+    visRows.push(r0);
+    }
+  }
+  rows = visRows;
+  
   var yy=0, songPositions=[];
   for(i=0;i<rows.length;i++){
     rows[i].y=yy;
@@ -226,7 +316,7 @@ function songsFirstAt(py){
   return res;
 }
 function setSongsGroup(g){
-  if(g!==songsGroup){ clearTrackSelection(); songsGroup=g; songsRows=null; songsScroll=songsScrollT=0; }
+  if(g!==songsGroup){ clearTrackSelection(); songsGroup=g; window.SetProperty('otoha.songsGroup',g); songsRows=null; songsScroll=songsScrollT=0; }
   sgMenuOpen=false; repaintAll();
 }
 function playSongsRow(ti){
@@ -274,7 +364,7 @@ function metaReady(pi){ return !!plMetaMap[pi]; }
 
 // jobs={} cancels any build in flight: jobStep finds no entry for its key and simply stops, so a
 // job that started against the old data can never publish it
-function invalidateItems(){ queueViewportCache=null;plFilteredCache=null; plCacheMap={}; plHandleMap={}; plMetaMap={}; plCoverCache={}; coverPickCache={}; mosaicCache={}; warmed={}; plOrderMap={}; plNameCache={}; plCountCache={}; plCardCache={}; qMetaCache={}; visPlCache=null; warmJob=null; jobs={}; gates={}; rowGate={}; shelfHandles=null; }
+function invalidateItems(){ queueViewportCache=null;plFilteredCache=null; plGroupedCache=null; plCacheMap={}; plHandleMap={}; plMetaMap={}; plCoverCache={}; coverPickCache={}; mosaicCache={}; warmed={}; plOrderMap={}; plNameCache={}; plCountCache={}; plCardCache={}; qMetaCache={}; visPlCache=null; warmJob=null; jobs={}; gates={}; rowGate={}; shelfHandles=null; }
 
 /* ---- Playlist view sort: only reorders how rows are DISPLAYED. Native item indices (playback,
    row menu, drag targets) are untouched, so order[displayRow] maps to the real item index. */
@@ -328,5 +418,119 @@ function getPlVisibleOrder(pi){
 }
 // Entering Default never changes the remembered direction. When returning to a
 // named sort, the user's last Ascending/Descending choice is restored.
-function setPlSort(s){ plSort=s; plFilteredCache=null; plSortMenuOpen=false; repaintAll(); }
-function togglePlSortDir(){ if(plSort==='none') return; plSortDir=(plSortDir==='asc')?'desc':'asc'; plFilteredCache=null; repaintAll(); }
+function setPlSort(s){ plSort=s; plFilteredCache=null; plGroupedCache=null; plSortMenuOpen=false; repaintAll(); }
+function togglePlSortDir(){ if(plSort==='none') return; plSortDir=(plSortDir==='asc')?'desc':'asc'; plFilteredCache=null; plGroupedCache=null; repaintAll(); }
+
+/* ---- Playlist view grouping (mirrors All Songs grouping while preserving real playlist item indices) ---- */
+var plGroup=window.GetProperty('otoha.plGroup','none'), plGroupMenuOpen=false, PL_GROUP_HB=[], HB_PLGROUP=null;
+var plGroupedCache=null, PL_TRACK_Y=null;
+
+function setPlGroup(g){
+  if(g!==plGroup){ clearTrackSelection(); plGroup=g; window.SetProperty('otoha.plGroup',g); plGroupedCache=null; firstRow=firstRowT=0; }
+  plGroupMenuOpen=false; repaintAll();
+}
+
+function plFirstAt(rows,py){
+  var lo=0, hi=rows.length-1, res=rows.length;
+  while(lo<=hi){ var m=(lo+hi)>>1; if(rows[m].y+rows[m].h>py){ res=m; hi=m-1; } else lo=m+1; }
+  return res;
+}
+
+function getPlGroupedData(pi){
+  var g=plGroup;
+  if(g==='none') return null;
+  var order=getPlVisibleOrder(pi);
+  var q=inlineFilterActive()?filterQuery:'';
+  var c=plGroupedCache;
+  if(c && c.pi===pi && c.group===g && c.sort===plSort && c.dir===plSortDir && c.query===q && c.count===order.length) return c;
+
+  var items=getItems(pi), meta=getMeta(pi);
+  var list=[], i, j;
+  for(i=0;i<order.length;i++){
+    j=order[i];
+    var h=items[j]; if(!h) continue;
+    var eA=meta.albumArtist[j]||'Unknown Artist';
+    var eL=meta.album[j]||'Unknown Album';
+    var ak=meta.artkey[j]||'';
+    list.push({
+      j:j, h:h, title:meta.title[j]||'', artist:meta.artist[j]||'', aartist:eA,
+      album:eL, len:meta.len[j]||'', artkey:ak,
+      kA:eA.toLowerCase(), kG:String(ak).toLowerCase(), kL:eL.toLowerCase(), kT:String(meta.title[j]||'').toLowerCase(),
+      origPos:i
+    });
+  }
+
+  // Group contiguous tracks properly by sorting by Artist / Album while keeping original order inside
+  if(g==='artist')     list.sort(function(a,b){ return cmpK(a.kA,b.kA)||cmpK(a.kL,b.kL)||(a.origPos-b.origPos); });
+  else if(g==='album') list.sort(function(a,b){ return cmpK(a.kL,b.kL)||cmpK(a.kA,b.kA)||(a.origPos-b.origPos); });
+  else if(g==='both')  list.sort(function(a,b){ return cmpK(a.kA,b.kA)||cmpK(a.kL,b.kL)||(a.origPos-b.origPos); });
+
+  var rows=[], curA=null, curAl=null, ref1=null, ref2=null, n=0, trH=SG_TRH;
+  var h1=(g==='both')?SG_H1B:SG_H1;
+  for(i=0;i<list.length;i++){
+    var t=list[i];
+    if(g==='artist'){
+      if(t.kA!==curA){ curA=t.kA; n=0; ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''}; rows.push(ref1); }
+    } else if(g==='album'){
+      if(t.kG!==curAl){
+      curAl=t.kG; n=0;
+      ref1={k:'g1',kind:'album',label:t.album,sub:t.aartist,h:h1,handle:t.h,seed:t.artkey,count:0,albums:0,items:[]};
+      rows.push(ref1);
+      }
+    } else if(g==='both'){
+      if(t.kA!==curA){
+      curA=t.kA; curAl=null;
+      ref2=null;
+      ref1={k:'g1',kind:'artist',label:t.aartist,sub:'',h:h1,handle:t.h,seed:t.aartist,count:0,albums:0,cands:[],ckey:''};
+      rows.push(ref1);
+      }
+      if(t.kG!==curAl){
+      curAl=t.kG; n=0; ref2={k:'g2',kind:'album',label:t.album,sub:'',h:SG_H2,handle:t.h,seed:t.artkey,count:0, items:[]}; rows.push(ref2); if(ref1) ref1.albums++; }
+    }
+    n++;
+    if(ref1 && ref1.cands && ref1.ckey!==t.artkey && ref1.cands.length<COVER_CANDS){ ref1.ckey=t.artkey; ref1.cands.push(t.h); }
+    rows.push({k:'t',t:t,j:t.j,n:n,h:trH});
+    if(ref1) ref1.count++;
+    if(ref2) ref2.count++;
+    if(ref1 && ref1.items) ref1.items.push(t.j);
+    if(ref2 && ref2.items) ref2.items.push(t.j);
+  }
+
+  var scope = 'pl:' + pi, visRows = [], skipG1 = false, skipG2 = false;
+  for(i=0; i<rows.length; i++){
+      var r0 = rows[i];
+      if(r0.k === 'g1'){
+        skipG1 = isGroupCollapsed(scope, r0);
+        skipG2 = false;
+        r0.collapsed = skipG1;
+        visRows.push(r0);
+      } else if(r0.k === 'g2'){
+        if(skipG1) continue;
+        skipG2 = isGroupCollapsed(scope, r0);
+        r0.collapsed = skipG2;
+        visRows.push(r0);
+      } else {
+        if(skipG1 || skipG2) continue;
+        visRows.push(r0);
+      }
+  }
+  rows = visRows;
+  
+  var yy=0, trackY={};
+  for(i=0;i<rows.length;i++){
+    rows[i].y=yy;
+    if(rows[i].k==='t') trackY[rows[i].j]=yy;
+    yy+=rows[i].h;
+  }
+  var last=-1;
+  for(i=0;i<rows.length;i++){
+    if(rows[i].k==='g1'){ if(last>=0) rows[last].y1=rows[i].y; last=i; }
+    else if(last>=0) rows[i].g1i=last;
+  }
+  if(last>=0) rows[last].y1=yy;
+
+  PL_TRACK_Y=trackY;
+  c={pi:pi,group:g,sort:plSort,dir:plSortDir,query:q,count:order.length,rows:rows,contentH:yy+24,trackY:trackY};
+  plGroupedCache=c;
+  return c;
+}

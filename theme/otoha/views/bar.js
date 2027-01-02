@@ -25,6 +25,27 @@ function drawTransport(gr,cxC,pcy,pb){
   ctrlBtn(gr,'shuffle',cxC+108,pcy,pbShuffle,'shuffle',18,22);
   ctrlBtn(gr,pbRepeat===2?'repeat1':'repeat',cxC+146,pcy,pbRepeat>0,'repeat',18,22);
 }
+
+var _npTechTf = null;
+function getNpTechStr(){
+  if(!NP) return '';
+  if(!_npTechTf) _npTechTf = fb.TitleFormat('%codec%|%samplerate%|$info(bitspersample)|%bitrate%');
+  // EvalWithMetadb lit en direct les infos dynamiques (VBR / flux) pendant la lecture
+  var raw = fb.IsPlaying ? _npTechTf.Eval(true) : _npTechTf.EvalWithMetadb(NP);
+  if(!raw) return '';
+  var p = raw.split('|');
+  var codec = (p[0] || '').toUpperCase();
+  var sr = parseInt(p[1], 10);
+  var bps = parseInt(p[2], 10);
+  var br = parseInt(p[3], 10);
+  var parts = [];
+  if(codec) parts.push(codec);
+  if(sr > 0) parts.push((sr % 1000 === 0 ? (sr / 1000) : (sr / 1000).toFixed(1)) + ' kHz');
+  if(bps > 0) parts.push(bps + '-bit');
+  if(br > 0) parts.push(br + ' kbps');
+  return parts.join(' ' + CH_DOT + ' ');
+}
+
 function drawBar(gr,fullscreen){
   HB_CTRL=[];
   var by=fullscreen?H-M.barH:R.barY;
@@ -39,11 +60,19 @@ function drawBar(gr,fullscreen){
   if(NP)drawCover(gr,cx,cy,cs,5,NP,'np');
   else{gr.FillRoundRect(cx,cy,cs,cs,8,8,COL.elev);drawIcon(gr,'music',COL.text3,cx+16,cy+16,32,32,26);}
   var tx=cx+cs+14;
-  var titleWidth=Math.max(0,Math.min(260,Math.round(W/2)-174-tx));
+  var cxC=Math.round(W/2);
+  var sbW=Math.min(Math.round(W*0.36),560), sbX=cxC-sbW/2;
+  var curTimeStr=fmtTime((drag==='seek')?(fb.PlaybackLength*dragFrac):fb.PlaybackTime);
+  var timeLeftX=sbX-8-Math.ceil(gr.CalcTextWidth(curTimeStr,FONT.time))-8;
+  var titleWidth=Math.max(0,Math.min(260,cxC-174-tx));
+  var techWidth=Math.max(0,Math.min(titleWidth,timeLeftX-tx));
   if(titleWidth>20){
     var queued=!NP&&upNextEntries(1).length>0;
-    tL(gr,NP?npTitleStr:queued?'Ready to play':'Nothing playing',FONT.npTitle,NP?COL.text:COL.text2,tx,by+26,titleWidth,20);
-    tL(gr,NP?npArtistStr:queued?'Tracks waiting in Up next':'Choose a track to begin',FONT.npArtist,COL.text2,tx,by+50,titleWidth,18);
+    var tech=(NP&&techWidth>24)?getNpTechStr():'';
+    var yOff=tech?-8:0;
+    tL(gr,NP?npTitleStr:queued?'Ready to play':'Nothing playing',FONT.npTitle,NP?COL.text:COL.text2,tx,by+26+yOff,titleWidth,20);
+    tL(gr,NP?npArtistStr:queued?'Tracks waiting in Up next':'Choose a track to begin',FONT.npArtist,COL.text2,tx,by+50+yOff,titleWidth,18);
+    if(tech) tL(gr,tech,FONT.time,COL.text3,tx,by+71+yOff,techWidth,15);
   }
   }
   // center: transport row + seekbar
