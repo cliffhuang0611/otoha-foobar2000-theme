@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- Search inside Play order: click the search icon beside its heading, or press **Ctrl+F** with the queue focused. The list narrows to matching titles, artists, and albums. Enter finishes typing; Escape or the X shows the full order again at the current track.
+- Add **Play next** to track menus. It moves the track to directly after the current one instead of adding a copy; a track that is not in Play order yet is added. The latest pick plays first, and saved playlists are unchanged.
+
 ## 1.4.1
 
 - Open foobar2000's DSP Manager directly: right-click the audio icon beside volume, or choose **DSP preset → Edit DSPs...**.

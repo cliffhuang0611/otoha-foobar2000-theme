@@ -39,7 +39,12 @@ function removeQueueOccurrences(selected){
   for(var j=0;j<entries.length;j++)if(!remove[j]){if(j===current)nextCurrent=kept.length;kept.push(entries[j]);}
   if(nextCurrent<0&&kept.length)nextCurrent=Math.min(first,kept.length-1);
   commitQueueEdit(kept,nextCurrent);
-  var next=Math.min(first,kept.length-1);setQueueSelection(next>=0?[next]:[],kept,next);repaintAll();
+  var next=Math.min(first,kept.length-1);
+  if(queueFiltering()){   // never leave a hidden row selected for the next Delete
+    var shown=queueFindRows(kept);next=-1;
+    for(var k=0;k<shown.length;k++){next=shown[k];if(next>=first)break;}
+  }
+  setQueueSelection(next>=0?[next]:[],kept,next);repaintAll();
 }
 function commitQueueEdit(entries,index){
   if(!entries.length){
@@ -70,11 +75,12 @@ function pasteQueueTracks(){
   }catch(e){fb.ShowPopupMessage('Could not paste into Play order: '+String(e),'Otoha');}
 }
 function queueInsertionAt(x,y){
-  if(!queuePaneHit(x,y)||!QUEUE_VIEW||x>=R.queue.x+R.queue.w-24||y<QUEUE_VIEW.y0||y>R.queue.y+R.queue.h-54)return null;
+  if(queueFiltering()||!queuePaneHit(x,y)||!QUEUE_VIEW||x>=R.queue.x+R.queue.w-24||y<QUEUE_VIEW.y0||y>R.queue.y+R.queue.h-54)return null;
   var entries=playOrderEntries(),index=Math.max(0,Math.min(entries.length,Math.floor((y-QUEUE_VIEW.y0+queueScroll+28)/56)));
   return {index:index,y:Math.max(QUEUE_VIEW.y0,Math.min(QUEUE_VIEW.y1,QUEUE_VIEW.y0+index*56-queueScroll))};
 }
 function queueDragTargetAt(x,y){
+  if(queueFiltering())return null;   // gaps between search results are not positions in the order
   var row=hit(HB_Q,x,y);
   if(row)return {row:row,after:y>=(row.y0+row.y1)/2};
   var target=queueInsertionAt(x,y);if(!target)return null;
@@ -161,6 +167,7 @@ function drawQueueDragPreview(gr){
   }
   var target=trackPlaylistDropTarget(mx,my),label;
   if(target)label=target.disabled?'Playlist is read-only':target.create?'Create playlist with '+handles.length+' track'+(handles.length===1?'':'s'):'Append to '+plman.GetPlaylistName(target.pl);
+  else if(queueFiltering()&&queuePaneHit(mx,my))label=adding?'Close the search to drop here':'Close the search to reorder';
   else if(adding&&playlistInsertionAt(mx,my))label='Move '+handles.length+' track'+(handles.length===1?'':'s')+' in playlist';
   else if(adding&&d.reorder&&playlistDropView&&mx>=playlistDropView.x0&&mx<playlistDropView.x1)label='Drop between playlist tracks to reorder';
   else label=adding?'Add '+handles.length+' track'+(handles.length===1?'':'s')+' to Play order':handles.length>1?'Move '+handles.length+' tracks in Play order':'Move in Play order';

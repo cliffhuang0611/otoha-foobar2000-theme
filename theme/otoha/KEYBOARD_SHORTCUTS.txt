@@ -17,6 +17,7 @@ When Otoha has keyboard focus:
                          Also available as Back / Forward in the sidebar's 2x2 navigation panel
  Ctrl+L                  Open Otoha global Search
  Ctrl+F                  Filter the current playlist / All Songs, or go to Search
+                         Queue focused: search Play order (Enter keeps the results, Escape closes)
  F5                      Refresh the current view
  Ctrl+F5                 Reload JSplitter scripts
  Ctrl+R                  Reserved for your foobar2000 library rescan hotkey

@@ -8,16 +8,20 @@
 var searchCursor=0,searchAnchor=0,searchViewStart=0,searchTextHit=null;
 /* One GDI-drawn editor shared by global Search and Ctrl+F filtering.
    IME composition is handled in core/textinput.js. */
-function editInputActive(){ return view==='search'||inlineFilterActive(); }
-function editText(){ return inlineFilterActive()?filterQuery:searchQuery; }
-function setEditText(v){ if(inlineFilterActive())filterQuery=v;else searchQuery=v; }
+// Play order has its own search box (queue_search.js); while it is being typed in, it is the editor.
+function mainInputActive(){ return view==='search'||inlineFilterActive(); }
+function editInputActive(){ return queueFindFocused()||mainInputActive(); }
+function editText(){ return queueFindFocused()?queueFindQuery:inlineFilterActive()?filterQuery:searchQuery; }
+function setEditText(v){ if(queueFindFocused())queueFindQuery=v;else if(inlineFilterActive())filterQuery=v;else searchQuery=v; }
+function editBoxRect(){ return queueFindFocused()?queueFindRect():searchBoxRect(); }
 function resetEditSelection(text){
   searchCursor=String(text||'').length;searchAnchor=0;searchViewStart=0;caretOn=true;
 }
 function searchHasSelection(){return searchCursor!==searchAnchor;}
 function searchSelection(){return [Math.min(searchCursor,searchAnchor),Math.max(searchCursor,searchAnchor)];}
 function searchEdited(){
-  if(inlineFilterActive())filterEdited();
+  if(queueFindFocused())queueFindEdited();
+  else if(inlineFilterActive())filterEdited();
   else { searchQ2=null; searchScroll=searchScrollT=0; }
   caretOn=true;repaintAll();
 }
@@ -141,7 +145,7 @@ function searchBoxRect(){
 }
 function searchBoxContains(x,y){var r=searchBoxRect();return x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h;}
 function searchHitCursor(px){
-  var h=searchTextHit;if(!h)return editText().length;
+  var h=queueFindFocused()?queueFindHit:searchTextHit;if(!h)return editText().length;
   var edges=h.edges;
   if(px<=h.x)return h.start;
   for(var i=0;i<edges.length-1;i++)if(px<h.x+(edges[i]+edges[i+1])/2)return glyphSnap(editText(),h.start+i);
@@ -162,20 +166,29 @@ function drawSearchBox(gr,r,inline){
   var showIcon=boxW>=70;
   var txtX=x0+(showIcon?48:9),txtW=Math.max(1,x0+boxW-12-txtX);
   if(showIcon)drawIcon(gr,'search',COL.text2,x0+16,boxY,22,boxH,18);
-  var typed=editText();
-  searchCursor=Math.max(0,Math.min(searchCursor,typed.length));
-  searchAnchor=Math.max(0,Math.min(searchAnchor,typed.length));
-  var shownAs=imeView(typed,searchCursor,searchAnchor),query=shownAs.text,cursor=shownAs.cursor;
-  var empty=!query.length,caretH=20,caretY=boxY+(boxH-caretH)/2,caretX,imeX;
+  searchTextHit=drawEditText(gr,{x:txtX,y:boxY,w:txtW,h:boxH,caret:20,font:FONT.searchTxt,text:inline?filterQuery:searchQuery,
+    active:!queueFindFocused(),field:inline?'filter:'+filterScope:'search',hint:inline?'Filter tracks...':'What do you want to play?',hintPad:12});
+}
+/* Paint one field's text, selection, composition and caret. Returns its hit-test edges.
+   Only the active field owns the shared caret; any other shows its text from the start. */
+function drawEditText(gr,o){
+  var typed=o.text,fs=o.font,txtX=o.x,txtW=o.w,hit;
+  if(o.active){
+    searchCursor=Math.max(0,Math.min(searchCursor,typed.length));
+    searchAnchor=Math.max(0,Math.min(searchAnchor,typed.length));
+  }
+  var shownAs=o.active?imeView(typed,searchCursor,searchAnchor):{text:typed,cursor:0,composing:false,a:0,b:0};
+  var query=shownAs.text,cursor=shownAs.cursor;
+  var empty=!query.length,caretY=o.y+(o.h-o.caret)/2,caretX,imeX;
   if(empty){
-    searchViewStart=0;caretX=imeX=txtX;
-    searchTextHit={x:txtX,start:0,edges:[0]};
-    tL(gr,inline?'Filter tracks...':'What do you want to play?',FONT.searchTxt,COL.text3,txtX+12,boxY,Math.max(1,txtW-12),boxH);
+    if(o.active)searchViewStart=0;
+    caretX=imeX=txtX;hit={x:txtX,start:0,edges:[0]};
+    tL(gr,o.hint,fs,COL.text3,txtX+o.hintPad,o.y,Math.max(1,txtW-o.hintPad),o.h);
   }else{
-    var fs=FONT.searchTxt,start=glyphSnap(query,Math.min(searchViewStart,cursor));
+    var start=o.active?glyphSnap(query,Math.min(searchViewStart,cursor)):0;
     while(start<cursor && gr.CalcTextWidth(query.slice(start,cursor),fs)>txtW-8)start=glyphRight(query,start);
     while(start>0 && gr.CalcTextWidth(query.slice(glyphLeft(query,start),cursor),fs)<txtW-8)start=glyphLeft(query,start);
-    searchViewStart=start;
+    if(o.active)searchViewStart=start;
     var ends=[0],end=start,i;
     while(end<query.length){
       var stop=glyphRight(query,end),cw=gr.CalcTextWidth(query.slice(start,stop),fs);
@@ -183,19 +196,22 @@ function drawSearchBox(gr,r,inline){
       for(i=end+1;i<stop;i++)ends.push(ends[end-start]);   // inside one character: same edge
       ends.push(cw);end=stop;
     }
-    var shown=query.slice(start,end),sel=searchSelection();
-    searchTextHit={x:txtX,start:start,edges:ends};
-    if(!shownAs.composing && sel[1]>start && sel[0]<end){
-      var a=Math.max(start,sel[0]),b=Math.min(end,sel[1]);
+    hit={x:txtX,start:start,edges:ends};
+    var sel=searchSelection();
+    if(o.active && !shownAs.composing && sel[1]>start && sel[0]<end){
+      var a=Math.max(start,sel[0]),b=Math.min(end,sel[1]),inset=Math.round(o.h*0.2);
       var left=gr.CalcTextWidth(query.slice(start,a),fs),right=gr.CalcTextWidth(query.slice(start,b),fs);
-      gr.FillSolidRect(txtX+left,boxY+9,Math.max(1,right-left),boxH-18,RGBA(72,132,196,175));
+      gr.FillSolidRect(txtX+left,o.y+inset,Math.max(1,right-left),o.h-inset*2,RGBA(72,132,196,175));
     }
-    tL(gr,shown,fs,COL.text,txtX,boxY,txtW,boxH);
+    tL(gr,query.slice(start,end),fs,COL.text,txtX,o.y,txtW,o.h);
     caretX=txtX+gr.CalcTextWidth(query.slice(start,cursor),fs);
-    imeX=shownAs.composing?txtX+drawComposition(gr,query,shownAs,start,end,fs,txtX,caretY+caretH+2):caretX;
+    imeX=shownAs.composing?txtX+drawComposition(gr,query,shownAs,start,end,fs,txtX,caretY+o.caret+2):caretX;
   }
-  if(caretOn)gr.FillSolidRect(caretX,caretY,2,caretH,empty?COL.text2:COL.text);
-  if(activeTextField()===(inline?'filter:'+filterScope:'search'))imePlace(imeX,boxY+boxH);
+  if(o.active){
+    if(caretOn)gr.FillSolidRect(caretX,caretY,2,o.caret,empty?COL.text2:COL.text);
+    if(activeTextField()===o.field)imePlace(imeX,o.y+o.h);
+  }
+  return hit;
 }
 // Underline unconfirmed IME text. Returns where it starts, relative to the painted text.
 function drawComposition(gr,text,shownAs,start,end,font,x,y){

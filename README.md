@@ -214,7 +214,7 @@ Otoha installs independently; a Verdant installation is not required.
   Search views in displayed order, preserving duplicates. Ctrl+X cuts only from editable playlists,
   after a successful clipboard copy. Ctrl+V appends to the open editable playlist. Audio files are
   unchanged by cut/paste. The clipboard uses foobar2000's native track format.
-- Track right-click menus provide Add to playlist (existing or new), Add to playback queue,
+- Track right-click menus provide Play next, Add to playlist (existing or new), Add to playback queue,
   Open containing folder, Properties, Delete files, and playlist removal where applicable.
   **Show more options** opens foobar2000's full native track menu, including installed File Operations
   and Converter commands/presets for the selected tracks.
@@ -222,6 +222,11 @@ Otoha installs independently; a Verdant installation is not required.
   the accent color, including earlier and upcoming tracks. Repeat all wraps through that same sequence;
   repeat one keeps the current occurrence highlighted rather than adding another copy.
   Deliberately queued duplicate tracks remain separate entries.
+- **Search Play order** with the icon beside its heading, or **Ctrl+F** while the queue has focus. Matching rows
+  keep their place in the order; dragging to reorder is off until the search is closed. Enter finishes typing
+  and keeps the results. Escape or the X returns to the full order at the current track.
+- **Play next** moves the selected tracks to directly after the current one. A track already in Play order is moved,
+  not copied; from other views, a track that is not in it yet is added. The latest pick plays first.
 - Right-click a Play order row or press **Delete** with the queue focused to remove that occurrence.
   **Ctrl-click** toggles individual occurrences; **Shift-click** selects a range, and **Ctrl+Shift-click**
   adds a range to the selection. Dragging moves the selection as one block in its original order.
@@ -370,7 +375,7 @@ These shortcuts work when Otoha has keyboard focus, unless a foobar2000 shortcut
 | Home / End | Scroll to the top / bottom |
 | Alt+Left / Alt+Right | Navigate page history |
 | Ctrl+L | Open global Search |
-| Ctrl+F | Filter the current playlist/All Songs, or open Search |
+| Ctrl+F | Filter the current playlist/All Songs, or open Search; with the queue focused, search Play order |
 | Escape | Close a menu, prompt or filter; leave fullscreen; return from Search; or clear track selection |
 | F5 | Refresh cached view data; does not rescan folders or reload scripts |
 | Ctrl+F5 | Reload JSplitter scripts |

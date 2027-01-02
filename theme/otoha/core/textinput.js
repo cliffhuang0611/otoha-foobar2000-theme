@@ -17,6 +17,7 @@ function activeTextField(){
   if(lyDialog)return null;
   if(renameEdit)return renameEdit;
   if(fsMode||ctxMenu||confirmDel||dupPrompt||rgPrompt||audioPopup||!editInputActive())return null;
+  if(queueFindFocused())return 'playorder';
   return inlineFilterActive()?'filter:'+filterScope:'search';
 }
 function imeComposing(){ return ime.text!=='' && ime.field!==null && ime.field===activeTextField(); }
@@ -43,7 +44,7 @@ function imeSend(){
 function imeRepaint(){
   caretOn=true;
   if(renameEdit||!editInputActive()){repaintAll();return;}
-  var b=searchBoxRect();markDirty();dirtySearch=true;window.RepaintRect(b.x,b.y,b.w,b.h);
+  var b=editBoxRect();markDirty();dirtySearch=true;window.RepaintRect(b.x,b.y,b.w,b.h);
 }
 function on_ime_start(){
   ime.field=activeTextField();ime.text='';ime.cursor=0;charHigh='';

@@ -184,6 +184,7 @@ function currentFilterScope(){ return view==='playlist'?'pl:'+plman.ActivePlayli
 function inlineFilterActive(){ return filterOpen && filterScope===currentFilterScope() && (view==='songs'||view==='playlist'); }
 function startContextFind(){
   if(fsMode) return;
+  blurQueueFind();
   if(view==='songs'||view==='playlist'){
     var scope=currentFilterScope();
     if(!filterOpen || filterScope!==scope){ filterQuery=''; filterOpen=true;filterScope=scope; }
@@ -378,7 +379,7 @@ function on_paint(gr){
   if(dirtyMain){ dirtyMain=false; clearPanelGutter(gr,R.main); drawMainCounted(gr); if(R.queueW && W<1180) drawQueue(gr); drawQueueToggle(gr); }
   if(dirtyNav){ dirtyNav=false; clearPanelGutter(gr,navPaintArea()); drawNav(gr); }
   if(dirtyQueue){ dirtyQueue=false; if(R.queueW){clearPanelGutter(gr,R.queue);drawQueue(gr);} drawQueueToggle(gr); }
-  if(dirtySearch){ dirtySearch=false; if(editInputActive()) drawSearchBox(gr,R.main,inlineFilterActive()); }
+  if(dirtySearch){ dirtySearch=false; if(queueFindFocused())drawQueueFindBox(gr);else if(mainInputActive())drawSearchBox(gr,R.main,inlineFilterActive()); }
   if(dirtyBar){ dirtyBar=false; drawBar(gr); }
 }
 
@@ -392,7 +393,7 @@ function drawMain(gr){
 
   applyKeyMode();
   syncTrackSelection();
-  if(view==='search'||inlineFilterActive()) startCaret(); else stopCaret();
+  if(editInputActive()) startCaret(); else stopCaret();
   HB_MAIN_LYRICS_CLOSE=null;
   var r=R.main; panelBg(gr,r,COL.base);
   if(view==='lyrics'){drawExpandedLyrics(gr,r);return;}
@@ -442,7 +443,8 @@ function on_mouse_lbtn_down(x,y,mask){
   if(queueResizeHit(x,y)){clearPlaylistNameTooltip();drag='queuewidth';return;}
   if(sidebarResizeHit(x,y)){clearPlaylistNameTooltip();drag='sidebar';return;}
 
-  if(editInputActive() && searchTextHit && searchBoxContains(x,y)){
+  if(queueFindMouseDown(x,y))return;
+  if(mainInputActive() && searchTextHit && searchBoxContains(x,y)){
     if(imeComposing())return;   // the painted positions include text that is not in the field yet
     var shift=false; try{shift=utils.IsKeyPressed(0x10);}catch(e){}
     var pos=searchHitCursor(x);
@@ -703,7 +705,7 @@ function on_mouse_lbtn_up(x,y,mask){
     audioClose();return; // clicking the button again or outside dismisses
   }
   if((t=hit(HB_DOTS,x,y))){ openPlaylistMenu(t.pl,t.mx,t.my); return; }
-  if(drag==='search'){ drag=null; return; }
+  if(drag==='search'||drag==='queuefind'){ drag=null; return; }
   if(drag==='seek'){ if(fb.PlaybackLength>0) fb.PlaybackTime=fb.PlaybackLength*dragFrac; drag=null; repaintAll(); return; }
   if(drag==='vol'){ drag=null; return; }
   if(drag==='scrollq'){drag=null;repaintQueue();return;}
@@ -743,6 +745,7 @@ function on_mouse_lbtn_up(x,y,mask){
   }
 
   if(inlineFilterActive() && HB_FILTER_CLOSE && inRect(x,y,HB_FILTER_CLOSE)){ closeContextFind(); return; }
+  if(queueFindClick(x,y))return;
   if(rightTab==='queue'&&queueVisible()&&HB_QUEUE_CLEAR&&inRect(x,y,HB_QUEUE_CLEAR)){
     if(!HB_QUEUE_CLEAR.disabled)promptClearUpNext();return;
   }
@@ -810,9 +813,10 @@ function on_mouse_lbtn_dblclk(x,y,mask){
   var modifiers=mouseSelectionModifiers(mask);
   if(modifiers.shift||modifiers.ctrl)return;
 
-  if(editInputActive() && searchTextHit && searchBoxContains(x,y)){ if(imeComposing())return; searchSelectWord(searchHitCursor(x)); drag=null; return; }
+  if(mainInputActive() && !queueFindFocused() && searchTextHit && searchBoxContains(x,y)){ if(imeComposing())return; searchSelectWord(searchHitCursor(x)); drag=null; return; }
   if(ctxMenu||confirmDel||renameEdit||sgMenuOpen||plSortMenuOpen||vizMenuOpen||dupPrompt||rgPrompt||audioPopup) return;
   if(queueResizeHit(x,y)){resetQueueWidth();return;}
+  if(queueFindDoubleClick(x,y))return;
   if(!fsMode&&queueVisible()&&rightTab==='queue'&&x>=R.queue.x&&x<R.queue.x+R.queue.w){
     var queued=hit(HB_Q,x,y);
     if(queued){queueDrag=null;if(drag==='queue')drag=null;queueSelection=null;
@@ -850,6 +854,8 @@ function hoverSig(x,y){
   if(view==='lyrics'&&HB_MAIN_LYRICS_CLOSE&&inRect(x,y,HB_MAIN_LYRICS_CLOSE))return 'closeExpandedLyrics';
   if(rightTab==='queue'&&queueVisible()){
     if(SBQ&&inRect(x,y,SBQ))return 'queueScrollbar';
+    if(HB_QUEUE_FIND&&inRect(x,y,HB_QUEUE_FIND))return 'queueFind';
+    if(HB_QUEUE_FIND_CLOSE&&inRect(x,y,HB_QUEUE_FIND_CLOSE))return 'queueFindClose';
     if(HB_QUEUE_CLEAR&&inRect(x,y,HB_QUEUE_CLEAR))return 'clearQueue';
   }
   if(view==='home' && (i=hitIdx(HB_HOME_VIEW,x,y))>=0)return 'homeView'+i;
@@ -899,7 +905,7 @@ function on_mouse_move(x,y){
   updatePlaylistNameTooltip(x,y);
   try{window.SetCursor(sidebarResizeHit(x,y)||queueResizeHit(x,y)?32644:32512);}catch(e){}
   rgTipTrack(x,y);
-  if(drag==='search'){
+  if(drag==='search'||drag==='queuefind'){
     searchCursor=searchHitCursor(x);caretOn=true;repaintAll();return;
   }
   if(audioPopup){
@@ -1116,6 +1122,7 @@ function keyboardRevealTrack(row,ordinal){
 }
 function keyboardGlobalSearch(){
   if(fsMode)return false;
+  blurQueueFind();queueKeyboardFocus=false;
   view='search';searchQ2=null;searchScroll=searchScrollT=0;
   resetEditSelection(searchQuery);applyKeyMode();repaintAll();return true;
 }
@@ -1281,7 +1288,7 @@ function keyboardAction(action){
   if(action==='newPlaylist')return keyboardCreatePlaylist();
   if(action==='renamePlaylist')return keyboardRenamePlaylist();
   if(action==='globalSearch')return keyboardGlobalSearch();
-  if(action==='find'){startContextFind();return true;}
+  if(action==='find'){if(queueKeyboardFocus&&queueFindAvailable())openQueueFind();else startContextFind();return true;}
   if(action==='back')return navTravel(-1);
   if(action==='leaveSearch')return view==='search'?keyboardLeaveSearch():navTravel(-1);
   if(action==='forward')return navTravel(1);
@@ -1338,7 +1345,10 @@ function on_key_down(vkey){
   if(rgPrompt){if(vkey===27){rgPrompt=null;repaintAll();}return;}
   if(vkey===27&&(sgMenuOpen||plSortMenuOpen)){dismissTransientMenus();return;}
   if(ctrl&&!alt&&!shift&&vkey===36){keyboardAction('goHome');return;}
+  if(queueFindFocused()&&queueFindKeyDown(vkey,ctrl,shift,alt))return;
   if(queueKeyboardFocus&&queueVisible()&&rightTab==='queue'){
+    if(queueFindActive()&&!alt&&vkey===13)return;   // Enter only finishes a search; it never plays main-view tracks from here
+    if(queueFindActive()&&!ctrl&&!alt&&vkey===27){closeQueueFind();return;}
     if(vkey===46){if(!ctrl&&!alt&&queueSelection)removeQueueSelection();return;}
     if(ctrl&&!alt&&!shift&&vkey===86){pasteQueueTracks();return;}
   }
@@ -1360,6 +1370,7 @@ function on_key_down(vkey){
     if(inlineFilterActive()){closeContextFind();return;}
     if(view==='search'){keyboardLeaveSearch();return;}
     if(trackSel.count){keyboardClearTrackSelection();return;}
+    if(queueFindActive())closeQueueFind();
     return;
   }
   // The Search and Ctrl+F editors are single-line controls. After selecting
@@ -1391,6 +1402,10 @@ function on_key_down(vkey){
   if(alt)return;
   // In active text inputs, page keys are not track-list commands.
   if(vkey===33 || vkey===34)return;
+  editKeyDown(vkey,ctrl,shift);
+}
+// Windows-style editing keys, shared by every painted search box.
+function editKeyDown(vkey,ctrl,shift){
   if(ctrl){
     if(vkey===65){searchAnchor=0;searchCursor=editText().length;caretOn=true;repaintAll();return;}
     if(vkey===67){searchClipboardCopy();return;}
