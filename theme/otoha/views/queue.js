@@ -202,7 +202,7 @@ function installUpNextPlan(handles,playNow){
 function playUpNextRow(row){
   var entries=playOrderEntries();
   if(!entries[row.upIndex]||!queueHandlesEqual(entries[row.upIndex].handle,row.handle))return;
-  installPlayOrder(entries,-1,row.upIndex);queueSelection=null;repaintAll();
+  installPlayOrder(entries,-1,row.upIndex);queueSelection=null;clearQueueFind();repaintAll();
 }
 function beginQueueDrag(row,x,y,mods){
   stopQueueEdgeScroll();

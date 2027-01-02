@@ -28,6 +28,12 @@ function closeQueueFind(){
   queueFindOpen=false;queueFindQuery='';queueFindCache=null;queueFindClosedAt=Date.now();
   queueRevealTop=true;repaintAll();
 }
+// The search has done its job: show the full order around the current track, with the box still open.
+function clearQueueFind(){
+  if(!queueFiltering())return;
+  queueFindQuery='';queueFindCache=null;queueRevealTop=true;
+  if(queueFindTyping)resetEditSelection('');
+}
 function queueFindEdited(){queueSelection=null;queueScroll=0;}
 // Positions of the matching entries. Same matching as the Ctrl+F filter in playlists.
 function queueFindRows(entries){
@@ -151,7 +157,7 @@ function applyPlayNext(entries,picks,fromQueue){
   if(!same)commitQueueEdit(next,at-1);
   queueSelection=null;
   if(fromQueue)setQueueSelection(picks.map(function(p,k){return at+k;}),next,at);
+  if(fromQueue&&queueFiltering()){clearQueueFind();openQueueFind();}   // shows the result, ready for the next search
   if(!queueFiltering())queueRevealTop=true;
-  else if(fromQueue)openQueueFind();   // ready for the next search
   repaintAll();
 }

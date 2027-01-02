@@ -42,9 +42,9 @@ test('two boxes keep separate text, and clicking moves the caret between them', 
   const h = world(); h.open(0); h.press(70, 'ctrl'); h.type('on'); h.seek('six'); assert.equal(h.get('filterQuery'), 'on'); assert.ok(h.shows('on') && h.shows('six'));
   const r = h.call('searchBoxRect'); h.click([r.x + 200, r.y + 20]); h.type('e'); assert.equal(h.get('filterQuery'), 'one'); assert.equal(h.get('queueFindQuery'), 'six'); h.click(h.get('({x0:queueFindBar.x+40,y0:queueFindBar.y,x1:queueFindBar.x+100,y1:queueFindBar.y+36})')); h.press(35); h.type('x'); assert.equal(h.get('queueFindQuery'), 'sixx');
 });
-test('Play next moves a found track, keeps the box open, and the latest pick goes first', () => {
-  const h = world(); h.seek('five'); h.playNext('Five'); assert.equal(h.playOrder(), 'One,Two*,Five,Three,Four,Six'); assert.ok(h.get('queueFindFocused()'));
-  h.type('six'); h.paint(); assert.equal(h.get('queueFindQuery'), 'six', 'typing replaces the old query'); h.playNext('Six'); assert.equal(h.playOrder(), 'One,Two*,Six,Five,Three,Four');
+test('Play next moves a found track, clears the search for the next one, and the latest pick goes first', () => {
+  const h = world(); h.seek('five'); h.playNext('Five'); assert.equal(h.playOrder(), 'One,Two*,Five,Three,Four,Six'); assert.ok(h.get('queueFindFocused()')); assert.equal(h.get('queueFindQuery'), ''); assert.equal(h.get('HB_Q').length, 6, 'the full order is back');
+  h.type('six'); h.paint(); assert.equal(h.rows(), 'Six'); h.playNext('Six'); assert.equal(h.playOrder(), 'One,Two*,Six,Five,Three,Four');
   assert.equal(h.now.tags.TITLE, 'Two'); assert.equal(h.names(0), 'One,Two,Three,Four,Five,Six', 'the playlist is untouched');
   for (const t of ['Six', 'Five', 'Three', 'Four']) { h.endTrack(); assert.equal(h.now.tags.TITLE, t); }
 });
@@ -72,9 +72,14 @@ test('hidden rows are safe: range selection, Delete and dragging', () => {
 });
 test('closing the search shows the current track with the next one below it', () => {
   const h = new Host(); h.library = Array.from({ length: 300 }, (_, i) => h.track(i + '.flac', { TITLE: 'Song ' + i })); h.add('Long', h.library); h.load(); h.play(0, 150); h.settle();
-  h.click(h.get('HB_QUEUE_FIND')); h.type('song 290'); h.paint(); h.rclick(h.get('HB_Q')[0]); h.menu('playnext'); h.settle(); h.press(27); h.paint();
+  h.click(h.get('HB_QUEUE_FIND')); h.type('song 290'); h.paint(); h.rclick(h.get('HB_Q')[0]); h.menu('playnext'); h.settle();
+  const around = () => h.get('HB_Q').slice(0, 4).map(r => r.handle.tags.TITLE).join(); assert.equal(around(), 'Song 149,Song 150,Song 290,Song 151', 'Play next already shows it'); h.press(27); h.paint();
   assert.equal(h.get('HB_Q').slice(0, 4).map(r => r.handle.tags.TITLE).join(), 'Song 149,Song 150,Song 290,Song 151'); assert.equal(h.call('playOrderEntries').length, 300);
 });
 test('results stay put when the track changes while searching', () => {
   const h = world(); h.seek('aimer'); h.endTrack(); h.settle(); assert.equal(h.rows(), 'Five,Six'); assert.equal(h.playOrder(), 'One,Two,Three*,Four,Five,Six');
+});
+test('double-clicking a result plays it and clears the search; removing one keeps the results', () => {
+  const h = world(); h.seek('aimer'); h.dbl(h.q('Six')); h.settle(); assert.equal(h.now.tags.TITLE, 'Six'); assert.equal(h.playOrder(), 'One,Two,Three,Four,Five,Six*'); assert.equal(h.get('queueFindQuery'), ''); assert.ok(h.get('queueFindOpen'));
+  const r = world(); r.seek('aimer'); r.rclick(r.q('Five')); r.menu('queueremove'); r.paint(); assert.equal(r.rows(), 'Six'); assert.equal(r.get('queueFindQuery'), 'aimer');
 });
