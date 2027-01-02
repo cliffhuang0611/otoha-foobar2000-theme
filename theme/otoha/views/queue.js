@@ -142,8 +142,7 @@ function selectQueueRow(row,mods){
   var selected=queueSelectedEntries(entries).map(function(e){return e.index;}),anchor=queueSelection&&queueSelection.anchor!==undefined?queueSelection.anchor:index;
   if(mods.shift){
     if(!mods.ctrl)selected=[];
-    var shown=queueFiltering()?queueFindRows(entries):null;   // a range never picks up rows the search hides
-    for(var i=Math.min(anchor,index);i<=Math.max(anchor,index);i++)if(selected.indexOf(i)<0&&(!shown||shown.indexOf(i)>=0))selected.push(i);
+    for(var i=Math.min(anchor,index);i<=Math.max(anchor,index);i++)if(selected.indexOf(i)<0)selected.push(i);
   }else if(mods.ctrl){var at=selected.indexOf(index);if(at<0)selected.push(index);else selected.splice(at,1);anchor=index;}
   else{selected=[index];anchor=index;}
   setQueueSelection(selected,entries,index,anchor);repaintQueue();
@@ -160,7 +159,6 @@ function openQueueMenu(x,y){
     var selected=queueSelectedEntries(entries);
     openSongMenu(handle,x,y,undefined,undefined,selected,true);
     ctxMenu.items=ctxMenu.items.filter(function(item){return item.act!=='deletefiles';});
-    ctxMenu.items[0].disabled=!selected.some(function(s){return !entries[s.index].current;});
     ctxMenu.queueIndex=index;ctxMenu.queueEntries=entries;ctxMenu.queueSelected=selected;
     var removable=selected.some(function(s){return !((fb.IsPlaying||fb.IsPaused)&&entries[s.index].current);});
     ctxMenu.items.push({separator:true},{label:selected.length>1?'Remove selected tracks from Play order':'Remove from Play order',act:'queueremove',disabled:!removable});
@@ -202,7 +200,7 @@ function installUpNextPlan(handles,playNow){
 function playUpNextRow(row){
   var entries=playOrderEntries();
   if(!entries[row.upIndex]||!queueHandlesEqual(entries[row.upIndex].handle,row.handle))return;
-  installPlayOrder(entries,-1,row.upIndex);queueSelection=null;clearQueueFind();repaintAll();
+  installPlayOrder(entries,-1,row.upIndex);queueSelection=null;repaintAll();
 }
 function beginQueueDrag(row,x,y,mods){
   stopQueueEdgeScroll();
@@ -283,17 +281,20 @@ function drawQueueContents(gr){
   HB_QUEUE_NP=null;
   if(view!=='lyrics')HB_LY_ACTION=[];
   HB_TABS=[]; HB_Q=[];
-  SBQ=null;HB_QUEUE_CLEAR=null;QUEUE_VIEW=null;HB_QUEUE_FIND=null;HB_QUEUE_FIND_CLOSE=null;
+  SBQ=null;HB_QUEUE_CLEAR=null;QUEUE_VIEW=null;
   var r=R.queue; panelBg(gr,r,COL.base);
   var headerExtra=0;
   var x=r.x+18;
   var qOn=view==='lyrics'||rightTab==='queue';
-  tL(gr,'Queue',FONT.tab,qOn?COL.text:COL.text2,x,r.y+16,80,26);
-  tL(gr,'Lyrics',FONT.tab,view==='lyrics'?COL.text3:qOn?COL.text2:COL.text,x+66,r.y+16,50,26);
-  if(view==='lyrics')drawIcon(gr,'lyricsInMain',COL.text3,x+66+Math.ceil(gr.CalcTextWidth('Lyrics',FONT.tab))+2,r.y+24,10,10,10);
-  gr.FillSolidRect(qOn?x:x+66,r.y+46,qOn?54:50,3,COL.accent);
-  HB_TABS.push({x0:x-6,y0:r.y+8,x1:x+58,y1:r.y+48,tab:'queue'});
-  HB_TABS.push({x0:x+60,y0:r.y+8,x1:x+126,y1:r.y+48,tab:'lyrics',disabled:view==='lyrics'});
+  var qw=Math.ceil(gr.CalcTextWidth('Queue',FONT.tab));
+  var lw=Math.ceil(gr.CalcTextWidth('Lyrics',FONT.tab));
+  var lx=x+qw+18;
+  tL(gr,'Queue',FONT.tab,qOn?COL.text:COL.text2,x,r.y+16,qw+8,26);
+  tL(gr,'Lyrics',FONT.tab,view==='lyrics'?COL.text3:qOn?COL.text2:COL.text,lx,r.y+16,lw+8,26);
+  if(view==='lyrics')drawIcon(gr,'lyricsInMain',COL.text3,lx+lw+4,r.y+24,10,10,10);
+  gr.FillSolidRect(qOn?x:lx,r.y+46,qOn?qw:lw,3,COL.accent);
+  HB_TABS.push({x0:x-6,y0:r.y+8,x1:x+qw+8,y1:r.y+48,tab:'queue'});
+  HB_TABS.push({x0:lx-6,y0:r.y+8,x1:lx+lw+8,y1:r.y+48,tab:'lyrics',disabled:view==='lyrics'});
 
   drawExpandLyricsButton(gr,r);
   if(!qOn){
@@ -319,20 +320,12 @@ function drawQueueContents(gr){
 
   var rh=56,footerTop=r.y+r.h-54,bottom=footerTop-8;
   tL(gr,'Play order',FONT.sect,COL.text,x,qy,r.w>=260?100:r.w-36,24);
-  if(!queueFindActive())drawQueueFindIcon(gr,x+Math.ceil(gr.CalcTextWidth('Play order',FONT.sect))+3,qy-2);
   if(r.w>=260)tR(gr,fb.StopAfterCurrent?'Stops after track':pbRepeat===2?'Repeat one':pbRepeat===1?'Repeat all':'',FONT.plSub,COL.text2,r.x+r.w-142,qy+2,124,20);
   qy+=36;
   if(queueViewportStopFlag!==!!fb.StopAfterCurrent){queueViewportCache=null;queueViewportStopFlag=!!fb.StopAfterCurrent;}
   if(queueViewportCache===null)queueViewportCache=playOrderEntries();
-  var entries=queueViewportCache,filtering=queueFiltering(),shown=filtering?queueFindRows(entries):null,count=shown?shown.length:entries.length;
-  if(queueFindActive()){queueFindBar={x:r.x+10,y:qy-4,w:r.w-34,h:36,found:count,total:entries.length};drawQueueFindBox(gr);qy+=42;}
-  var top=Math.min(qy,bottom),viewH=Math.max(0,bottom-top);
-  QUEUE_MAXPX=Math.max(0,count*rh-viewH);
-  if(filtering)queueRevealPending=queueRevealTop=false;   // keep search results still while tracks change
-  else if(queueRevealTop&&viewH>0){
-    // One row of context above the current track, and what plays next right below it.
-    queueScroll=Math.max(0,queueCurrentIndex(entries)-1)*rh;queueRevealPending=queueRevealTop=false;
-  }
+  var entries=queueViewportCache,top=Math.min(qy,bottom),viewH=Math.max(0,bottom-top);
+  QUEUE_MAXPX=Math.max(0,entries.length*rh-viewH);
   if(queueRevealPending&&viewH>0){
     for(var i=0;i<entries.length;i++)if(entries[i].current){
       var currentY=i*rh;
@@ -347,11 +340,8 @@ function drawQueueContents(gr){
   if(!entries.length){
     if(viewH>=36)tL(gr,fb.StopAfterCurrent?'Stops after this track':(fb.IsPlaying||fb.IsPaused)?'Nothing queued - stops after this track':'Nothing queued',FONT.qArtist,COL.text3,x,top,r.w-36,36);
   }
-  else if(!count){
-    if(viewH>=36)tL(gr,'No matches in Play order',FONT.qArtist,COL.text3,x,top,r.w-36,36);
-  }
-  for(var n=Math.floor(queueScroll/rh);viewH>0&&n<count;n++){
-    var i=shown?shown[n]:n,y=top+n*rh-queueScroll;if(y>=bottom)break;
+  for(var i=Math.floor(queueScroll/rh);viewH>0&&i<entries.length;i++){
+    var y=top+i*rh-queueScroll;if(y>=bottom)break;
     var e=entries[i],vy0=Math.max(top,y),vy1=Math.min(bottom,y+rh);
     var row={x0:r.x+10,y0:vy0,x1:r.x+r.w-24,y1:vy1,upIndex:i,handle:e.handle};
     var meta=qRowMeta(e.handle),selected=queueRowSelected(i,e.handle);
@@ -369,7 +359,7 @@ function drawQueueContents(gr){
     }
     HB_Q.push(row);
   }
-  SBQ=drawSBV(gr,r.x+r.w-9,top,viewH,queueScroll,QUEUE_MAXPX,viewH,count*rh,
+  SBQ=drawSBV(gr,r.x+r.w-9,top,viewH,queueScroll,QUEUE_MAXPX,viewH,entries.length*rh,
     hv(r.x,top,r.x+r.w,bottom)||drag==='scrollq'||!!queueDrag,{sw:5,min:30,track:16,on:150,off:80,key:'scrollq'});
   gr.FillSolidRect(r.x+8,footerTop,Math.max(1,r.w-16),54,COL.base);
   gr.DrawLine(r.x+12,footerTop,r.x+r.w-12,footerTop,1,RGBA(255,255,255,24));

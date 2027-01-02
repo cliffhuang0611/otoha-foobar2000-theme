@@ -239,6 +239,7 @@ function drawOverlays(gr){
   // Always last: sort/group dropdowns should cover filtering, list headers and rows.
   // Hit tests use exactly these final-painted rectangles.
   if(plSortMenuOpen) drawSortMenu(gr);
+  if(plGroupMenuOpen) drawPlGroupMenu(gr);
   if(sgMenuOpen) drawGroupMenu(gr);
   if(audioPopup) drawAudioMenu(gr);
   // Status popup is the final non-modal layer, never behind the track list.
@@ -304,4 +305,8 @@ function drawSortDirBtn(gr,x,y,w,h,enabled){
 function drawSortMenu(gr){
   PL_SORT_HB=plSortMenuOpen?drawDropMenu(gr,HB_PLSORT,PL_SORTS,plSort,180):[];
 }
-function drawGroupMenu(gr){ SG_HB=sgMenuOpen?drawDropMenu(gr,HB_SG,SONGS_GROUPS,songsGroup,216):[]; }
+function drawGroupMenu(gr){ SG_HB=sgMenuOpen?drawDropMenu(gr,HB_SG,SONGS_GROUPS,songsGroup,216):[];
+}
+function drawPlGroupMenu(gr){
+  PL_GROUP_HB = plGroupMenuOpen ? drawDropMenu(gr, HB_PLGROUP, SONGS_GROUPS, plGroup, 216) : [];
+}
