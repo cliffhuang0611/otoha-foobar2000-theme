@@ -354,7 +354,8 @@ function openSongMenu(handle,x,y,pl,item,entries,fromQueue){
   clearPlaylistNameTooltip();
   entries=(entries&&entries.length)?entries:[{handle:handle,row:{pl:pl,item:item}}];
   var amount=entries.length;
-  var actions=[{label:'Add to playlist',act:'destinations',submenu:true},
+  var actions=[{label:'Play next',act:'playnext',disabled:!fromQueue&&amount===1&&!playNextPicks([handle],playOrderEntries()).length},
+               {label:'Add to playlist',act:'destinations',submenu:true},
                {label:'Add to playback queue',act:'enqueue'},
                {label:'Open containing folder',act:'folder'},
                {label:'Properties',act:'properties'},
@@ -370,8 +371,8 @@ function openSongMenu(handle,x,y,pl,item,entries,fromQueue){
       if(albumHandles)break;
     }
     artistHandles=artistQueueHandles();
-    if(albumHandles)actions.splice(2,0,{label:'Add this album to queue',act:'enqueuealbum'});
-    actions.splice(albumHandles?3:2,0,{label:'Add all artist albums to queue',act:'enqueueartist'});
+    if(albumHandles)actions.splice(3,0,{label:'Add this album to queue',act:'enqueuealbum'});
+    actions.splice(albumHandles?4:3,0,{label:'Add all artist albums to queue',act:'enqueueartist'});
   }
   if(pl!==undefined && canEditPl(pl)) actions.push({label:amount>1?'Remove selected tracks':'Remove from this playlist',act:'trkremove',danger:true});
   ctxMenu={kind:'song',handle:handle,entries:entries,pl:pl,item:item,x:x,y:y,items:actions,albumHandles:albumHandles,artistHandles:artistHandles,
@@ -478,6 +479,9 @@ function handleSongMenuAction(act,menu){
       }catch(e){}
       invalidateItems();
     }
+  }else if(act==='playnext'){
+    if(menu.queueSelected&&upNextEqual(menu.queueEntries,playOrderEntries()))playNextQueueRows(menu.queueSelected);
+    else playNextHandles(handles);
   }else if(act==='enqueue'){
     for(i=0;i<handles.length;i++) try{ plman.AddItemToPlaybackQueue(handles[i]); }catch(e){}
   }else if(act==='enqueuealbum'){

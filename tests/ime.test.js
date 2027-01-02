@@ -13,6 +13,7 @@ function world(where, modern = true) {
   if (where === 'filter' || where === 'rename') { h.click(h.get('HB_PL').find(r => r.i === 0)); h.settle(); }
   if (where === 'filter') h.press(70, 'ctrl');
   if (where === 'rename') h.call('startRename', 0);
+  if (where === 'playorder') { h.play(0, 0); h.settle(); h.call('openQueueFind'); }
   h.settle();
   h.compose = (...steps) => { h.call('on_ime_start'); for (const s of steps) { h.call('on_ime_update', s, s.length); h.paint(); } };
   h.commit = (s, charsFirst) => { if (charsFirst) h.type(s); h.call('on_ime_end'); if (!charsFirst) h.type(s); h.paint(); };
@@ -21,7 +22,7 @@ function world(where, modern = true) {
   h.boxText = () => h.texts.join('|');
   return h;
 }
-const FIELDS = ['search', 'filter', 'rename'];
+const FIELDS = ['search', 'filter', 'rename', 'playorder'];
 
 for (const f of FIELDS) for (const charsFirst of [false, true]) test(`${f}: Japanese romaji conversion inserts only the confirmed text (${charsFirst ? 'characters, end' : 'end, characters'})`, () => {
   const h = world(f), before = h.text();
@@ -42,7 +43,7 @@ for (const f of FIELDS) test(`${f}: cancelling a composition restores the field,
 });
 for (const f of FIELDS) test(`${f}: the candidate list position is inside the field, still while composing, and follows the caret`, () => {
   const h = world(f); h.sent = []; h.call('on_ime_start'); assert.equal(h.sent.length, 1, 'sent before anything is typed');
-  const b = f === 'rename' ? h.get('RENAME_HB.input') : (r => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }))(h.call('searchBoxRect'));
+  const b = f === 'rename' ? h.get('RENAME_HB.input') : (r => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }))(h.call('editBoxRect'));
   h.compose('\u3088'); const first = h.sent.at(-1); h.compose('\u3088\u308b\u306b'); assert.deepEqual(h.sent.at(-1), first);
   assert.ok(first[0] >= b.x0 && first[0] <= b.x1 && first[1] > (b.y0 + b.y1) / 2 && first[1] <= b.y1, `${first} in ${JSON.stringify(b)}`);
   h.commit('\u591c\u306b'); assert.ok(h.sent.at(-1)[0] > first[0], 'moves after the confirmed text');
@@ -95,6 +96,6 @@ for (const f of FIELDS) for (const [name, g] of Object.entries(GLYPHS)) test(`${
   const cur = f === 'rename' ? 'renameEdit.cursor' : 'searchCursor', end = 1 + g.length;
   h.press(37); assert.equal(h.get(cur), end); h.press(37); assert.equal(h.get(cur), 1); h.press(39); assert.equal(h.get(cur), end);
   h.press(8); assert.equal(h.text(), 'ab'); h.type(g); h.press(37); h.press(46); assert.equal(h.text(), 'ab');
-  h.type(g); h.paint(); const hit = f === 'rename' ? 'renameHitCursor' : 'searchHitCursor', x = h.get(f === 'rename' ? 'renameEdit.hit.x' : 'searchTextHit.x');
+  h.type(g); h.paint(); const hit = f === 'rename' ? 'renameHitCursor' : 'searchHitCursor', x = h.get(f === 'rename' ? 'renameEdit.hit.x' : f === 'playorder' ? 'queueFindHit.x' : 'searchTextHit.x');
   for (let i = 0; i < 200; i++) assert.ok([0, 1, end, end + 1].includes(h.call(hit, x + i)), 'a click lands between characters');
 });
